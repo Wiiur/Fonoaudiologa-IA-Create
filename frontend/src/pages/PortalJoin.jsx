@@ -44,47 +44,47 @@ export default function PortalJoin() {
     }
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-stone-500 animate-pulse">Carregando convite…</div>;
+  if (loading) return <div className="min-h-screen flex items-center justify-center text-sm text-ink-soft animate-pulse">Carregando convite…</div>;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center px-6">
-      <div className="bg-white border border-stone-200 rounded-3xl p-10 max-w-md w-full text-center shadow-sm">
-        <div className="w-14 h-14 rounded-2xl bg-[#F3E7E4] text-[#B75C46] flex items-center justify-center mx-auto mb-4">
-          <Link2 size={24} />
+    <div className="min-h-screen bg-mist flex items-center justify-center px-6">
+      <div className="bg-white border border-line rounded-2xl p-6 sm:p-10 max-w-md w-full text-center">
+        <div className="w-14 h-14 rounded-2xl bg-sage text-pine-dark flex items-center justify-center mx-auto mb-4">
+          <Link2 size={24} aria-hidden="true" />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-stone-800 tracking-tight">Convite VoxIntelligence</h1>
-        <p className="text-stone-600 text-sm mt-3 leading-relaxed">
+        <h1 className="font-heading text-2xl font-bold text-ink tracking-tight">Convite VoxIntelligence</h1>
+        <p className="text-ink text-sm mt-3 leading-relaxed">
           Você foi convidado(a) pelo seu fonoaudiólogo(a) para acessar seus treinos vocais e diários no Portal do Paciente.
         </p>
         {user ? (
           <>
-            <p className="text-xs text-stone-500 mt-4 bg-stone-50 py-2 px-3 rounded-lg border border-stone-100">
+            <p className="text-sm text-ink-soft mt-4 bg-mist py-2 px-3 rounded-lg border border-line break-all">
               Autenticado como <b>{user.email}</b>
             </p>
-            <Button data-testid="accept-invite-btn" onClick={acceptInvite} disabled={busy} className="mt-6 w-full h-12 rounded-xl font-bold bg-[#D46F54] hover:bg-[#B75C46] text-white">
+            <Button data-testid="accept-invite-btn" onClick={acceptInvite} disabled={busy} className="mt-6 w-full h-12 rounded-xl font-bold bg-pine hover:bg-pine-dark text-white">
               {busy ? "Vinculando…" : "Aceitar e Entrar no Portal"}
             </Button>
           </>
         ) : googleEnabled === false ? (
-          <p className="mt-6 text-sm text-stone-500 bg-stone-50 border border-stone-100 rounded-xl px-4 py-3">
+          <p className="mt-6 text-sm text-ink-soft bg-mist border border-line rounded-xl px-4 py-3">
             O login com Google está em breve. Peça à sua clínica uma credencial
             de e-mail/senha ou tente novamente mais tarde.
           </p>
         ) : (
           <>
             {authError && (
-              <p className="mt-4 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+              <p role="alert" className="mt-4 text-sm font-bold text-coral bg-mist border border-line rounded-lg px-3 py-2">
                 {authError === "beta_not_invited"
                   ? "Este e-mail não corresponde ao convite. Entre com o e-mail convidado pela clínica."
                   : "Não foi possível entrar com o Google. Tente novamente."}
               </p>
             )}
-            <Button data-testid="portal-join-login-btn" onClick={loginAndJoin} disabled={googleEnabled !== true} className="mt-6 w-full h-12 rounded-xl font-bold bg-[#D46F54] hover:bg-[#B75C46] text-white">
+            <Button data-testid="portal-join-login-btn" onClick={loginAndJoin} disabled={googleEnabled !== true} className="mt-6 w-full h-12 rounded-xl font-bold bg-pine hover:bg-pine-dark text-white">
               <LogIn size={16} className="mr-2" /> Entrar com Google
             </Button>
           </>
         )}
-        <p className="text-[11px] font-bold text-stone-400 mt-6">{VERSION_LABEL}</p>
+        <p className="text-xs text-ink-soft mt-6">{VERSION_LABEL}</p>
       </div>
     </div>
   );

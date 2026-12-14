@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Activity, Download, FileSignature, FileText, Send } from "lucide-react";
+import { Activity, Download, FileText, Send } from "lucide-react";
 import api from "@/lib/api";
 
 const TYPES = [
@@ -16,7 +16,8 @@ const TYPES = [
 ];
 
 const selectClass =
-  "h-11 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-sm font-medium text-stone-700";
+  "h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink";
+const labelClass = "text-sm font-semibold text-ink mb-1.5 block";
 
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -127,25 +128,25 @@ export default function Documents() {
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto space-y-8">
+    <div className="p-4 sm:p-6 md:p-10 max-w-6xl mx-auto space-y-8">
       <div>
-        <h1 className="font-heading text-3xl font-bold text-stone-800 flex items-center gap-2">
-          <FileSignature className="text-[#D46F54]" /> Documentos e Exportação
-        </h1>
-        <p className="text-sm text-stone-500 mt-2 max-w-3xl">
-          Documentos da Resolução CFFa nº 645/2021 gerados a partir do
-          prontuário, com destinatário e finalidade. CID/CIF só entram se
-          você preencher e marcar o consentimento. O documento sai{" "}
-          <strong>sem assinatura eletrônica</strong>: assine manualmente ou
-          por provedor de assinatura antes de entregar, e registre a entrega.
+        <h1 className="font-heading text-2xl sm:text-3xl font-bold text-ink">Documentos da clínica</h1>
+        <p className="text-sm text-ink-soft mt-2 max-w-3xl leading-relaxed">
+          Declarações, atestados, pareceres e laudos da Resolução CFFa nº 645/2021,
+          gerados a partir do prontuário com destinatário e finalidade. Relatórios de
+          evolução do paciente ficam na ficha, em Relatórios — aqui saem os documentos
+          formais da clínica. CID/CIF só entram com o consentimento marcado, e o
+          documento sai <strong className="text-ink">sem assinatura eletrônica</strong>:
+          assine antes de entregar e registre a entrega.
         </p>
       </div>
 
-      <form onSubmit={generate} className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4 shadow-sm">
+      <form onSubmit={generate} className="bg-white border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+        <h2 className="font-heading text-lg font-bold text-ink">Emitir documento</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Paciente</Label>
-            <select required className={selectClass} value={form.patient_id}
+            <Label htmlFor="doc-patient" className={labelClass}>Paciente</Label>
+            <select id="doc-patient" required className={selectClass} value={form.patient_id}
               onChange={(e) => set("patient_id", e.target.value)}>
               <option value="">Selecione…</option>
               {patients.map((p) => (
@@ -154,87 +155,87 @@ export default function Documents() {
             </select>
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Tipo de documento</Label>
-            <select className={selectClass} value={form.document_type}
+            <Label htmlFor="doc-type" className={labelClass}>Tipo de documento</Label>
+            <select id="doc-type" className={selectClass} value={form.document_type}
               onChange={(e) => set("document_type", e.target.value)}>
               {TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
             </select>
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Destinatário</Label>
-            <Input required placeholder="Ex.: Escola Municipal, Dr. Fulano, operadora"
+            <Label htmlFor="doc-recipient" className={labelClass}>Destinatário</Label>
+            <Input id="doc-recipient" required placeholder="Ex.: Escola Municipal, Dr. Fulano, operadora"
               value={form.recipient} onChange={(e) => set("recipient", e.target.value)}
-              className="h-11 bg-stone-50" />
+              className="h-11 bg-white" />
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Finalidade</Label>
-            <Input required placeholder="Ex.: justificar ausência, continuidade do tratamento"
+            <Label htmlFor="doc-purpose" className={labelClass}>Finalidade</Label>
+            <Input id="doc-purpose" required placeholder="Ex.: justificar ausência, continuidade do tratamento"
               value={form.purpose} onChange={(e) => set("purpose", e.target.value)}
-              className="h-11 bg-stone-50" />
+              className="h-11 bg-white" />
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Período (início)</Label>
-            <Input type="date" value={form.period_start}
-              onChange={(e) => set("period_start", e.target.value)} className="h-11 bg-stone-50" />
+            <Label htmlFor="doc-period-start" className={labelClass}>Período (início)</Label>
+            <Input id="doc-period-start" type="date" value={form.period_start}
+              onChange={(e) => set("period_start", e.target.value)} className="h-11 bg-white" />
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Período (fim)</Label>
-            <Input type="date" value={form.period_end}
-              onChange={(e) => set("period_end", e.target.value)} className="h-11 bg-stone-50" />
+            <Label htmlFor="doc-period-end" className={labelClass}>Período (fim)</Label>
+            <Input id="doc-period-end" type="date" value={form.period_end}
+              onChange={(e) => set("period_end", e.target.value)} className="h-11 bg-white" />
           </div>
         </div>
 
         {form.document_type === "atestado" && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-1">
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Motivo</Label>
-              <Input placeholder="Ex.: repouso vocal orientado" value={form.reason}
-                onChange={(e) => set("reason", e.target.value)} className="h-11 bg-stone-50" />
+              <Label htmlFor="doc-reason" className={labelClass}>Motivo</Label>
+              <Input id="doc-reason" placeholder="Ex.: repouso vocal orientado" value={form.reason}
+                onChange={(e) => set("reason", e.target.value)} className="h-11 bg-white" />
             </div>
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Dias de afastamento/repouso</Label>
-              <Input type="number" min="0" max="365" value={form.rest_days}
-                onChange={(e) => set("rest_days", e.target.value)} className="h-11 bg-stone-50" />
+              <Label htmlFor="doc-rest-days" className={labelClass}>Dias de afastamento/repouso</Label>
+              <Input id="doc-rest-days" type="number" min="0" max="365" value={form.rest_days}
+                onChange={(e) => set("rest_days", e.target.value)} className="h-11 bg-white" />
             </div>
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 block">A partir de</Label>
-              <Input type="date" value={form.start_date}
-                onChange={(e) => set("start_date", e.target.value)} className="h-11 bg-stone-50" />
+              <Label htmlFor="doc-start-date" className={labelClass}>A partir de</Label>
+              <Input id="doc-start-date" type="date" value={form.start_date}
+                onChange={(e) => set("start_date", e.target.value)} className="h-11 bg-white" />
             </div>
           </div>
         )}
 
         <div>
-          <Label className="text-xs font-bold text-stone-500 mb-1.5 block">
+          <Label htmlFor="doc-body" className={labelClass}>
             Texto clínico do profissional
             {(form.document_type === "parecer" || form.document_type === "laudo")
               ? " (obrigatório — o sistema não gera conclusão clínica)"
               : " (opcional)"}
           </Label>
-          <Textarea rows={5} value={form.body}
+          <Textarea id="doc-body" rows={5} value={form.body}
             onChange={(e) => set("body", e.target.value)}
             placeholder="Escreva a síntese/conclusão clínica. Os dados de sessões e protocolos são anexados automaticamente a partir do prontuário."
-            className="bg-stone-50" />
+            className="bg-white" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Cidade (local da assinatura)</Label>
-            <Input value={form.city} onChange={(e) => set("city", e.target.value)}
-              className="h-11 bg-stone-50" />
+            <Label htmlFor="doc-city" className={labelClass}>Cidade (local da assinatura)</Label>
+            <Input id="doc-city" value={form.city} onChange={(e) => set("city", e.target.value)}
+              className="h-11 bg-white" />
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">CID (opcional)</Label>
-            <Input value={form.cid} onChange={(e) => set("cid", e.target.value)}
-              className="h-11 bg-stone-50" />
+            <Label htmlFor="doc-cid" className={labelClass}>CID (opcional)</Label>
+            <Input id="doc-cid" value={form.cid} onChange={(e) => set("cid", e.target.value)}
+              className="h-11 bg-white" />
           </div>
           <div>
-            <Label className="text-xs font-bold text-stone-500 mb-1.5 block">CIF (opcional)</Label>
-            <Input value={form.cif} onChange={(e) => set("cif", e.target.value)}
-              className="h-11 bg-stone-50" />
+            <Label htmlFor="doc-cif" className={labelClass}>CIF (opcional)</Label>
+            <Input id="doc-cif" value={form.cif} onChange={(e) => set("cif", e.target.value)}
+              className="h-11 bg-white" />
           </div>
         </div>
-        <label className="flex items-start gap-2 text-xs font-medium text-stone-600">
+        <label className="flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" className="mt-0.5" checked={form.include_codes_consent}
             onChange={(e) => set("include_codes_consent", e.target.checked)} />
           <span>
@@ -245,24 +246,28 @@ export default function Documents() {
         </label>
 
         <Button type="submit" disabled={loading}
-          className="h-11 bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold rounded-xl">
+          className="h-11 bg-pine hover:bg-pine-dark text-white font-semibold rounded-xl">
           {loading ? <Activity className="animate-spin mr-2" size={18} /> : <FileText className="mr-2" size={18} />}
           Gerar documento
         </Button>
+        {!form.patient_id && (
+          <p className="text-sm text-ink-soft">Selecione o paciente acima para emitir e ver os documentos já gerados para ele.</p>
+        )}
       </form>
 
       {generated && (
-        <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-4">
-          <h2 className="font-heading font-bold text-stone-800">{generated.title} — prévia</h2>
-          <pre className="whitespace-pre-wrap text-sm text-stone-700 bg-stone-50 border border-stone-200 rounded-xl p-4 font-sans">
+        <div className="bg-white border border-line rounded-2xl p-5 sm:p-6 space-y-4">
+          <h2 className="font-heading font-bold text-ink">{generated.title} — prévia</h2>
+          <pre className="whitespace-pre-wrap text-sm leading-relaxed text-ink bg-mist border border-line rounded-xl p-4 font-sans overflow-x-auto">
             {generated.content_text}
           </pre>
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => downloadPdf(generated)} variant="outline"
-              className="h-10 rounded-xl font-bold">
+              className="h-10 rounded-xl font-semibold border-line text-ink">
               <Download size={16} className="mr-2" /> Baixar PDF
             </Button>
-            <select className={`${selectClass} w-auto`} value={deliveryChannel}
+            <label htmlFor="doc-delivery-channel" className="sr-only">Canal de entrega</label>
+            <select id="doc-delivery-channel" className={`${selectClass} w-auto`} value={deliveryChannel}
               onChange={(e) => setDeliveryChannel(e.target.value)}>
               <option value="presencial">Entrega presencial</option>
               <option value="email">E-mail</option>
@@ -271,34 +276,38 @@ export default function Documents() {
               <option value="outro">Outro</option>
             </select>
             <Button onClick={() => registerDelivery(generated)} variant="outline"
-              className="h-10 rounded-xl font-bold">
+              className="h-10 rounded-xl font-semibold border-line text-ink">
               <Send size={16} className="mr-2" /> Registrar entrega
             </Button>
-            <span className="text-xs font-medium text-stone-500">
+            <span className="text-sm text-ink-soft">
               Entregas registradas: {(generated.deliveries || []).length}
             </span>
           </div>
         </div>
       )}
 
-      {documents.length > 0 && (
-        <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
-          <h2 className="font-heading font-bold text-stone-800 mb-4">Documentos deste paciente</h2>
+      {form.patient_id && (
+        <div className="bg-white border border-line rounded-2xl p-5 sm:p-6">
+          <h2 className="font-heading text-lg font-bold text-ink mb-4">Documentos deste paciente</h2>
+          {documents.length === 0 && (
+            <p className="text-sm text-ink-soft">Nenhum documento emitido para este paciente ainda.</p>
+          )}
           <div className="space-y-2">
             {documents.map((doc) => (
               <div key={doc.document_id}
-                className="flex flex-wrap items-center gap-3 border border-stone-100 rounded-xl p-3 text-sm">
-                <span className="font-bold text-stone-700">{doc.title}</span>
-                <span className="text-stone-500">para {doc.recipient}</span>
-                <span className="text-xs text-stone-400">
+                className="flex flex-wrap items-center gap-3 border border-line rounded-xl p-3 text-sm">
+                <span className="font-semibold text-ink">{doc.title}</span>
+                <span className="text-ink-soft">para {doc.recipient}</span>
+                <span className="text-sm text-ink-soft">
                   {String(doc.created_at || "").slice(0, 10)} · entregas: {(doc.deliveries || []).length}
                 </span>
                 <span className="flex-1" />
-                <Button size="sm" variant="outline" className="rounded-lg font-bold"
+                <Button size="sm" variant="outline" className="rounded-lg font-semibold border-line text-ink"
                   onClick={() => { setGenerated(doc); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                   Ver
                 </Button>
-                <Button size="sm" variant="outline" className="rounded-lg font-bold"
+                <Button size="sm" variant="outline" className="rounded-lg font-semibold border-line text-ink"
+                  aria-label={`Baixar PDF de ${doc.title}`}
                   onClick={() => downloadPdf(doc)}>
                   PDF
                 </Button>
@@ -308,21 +317,21 @@ export default function Documents() {
         </div>
       )}
 
-      <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-3">
-        <h2 className="font-heading font-bold text-stone-800">Exportação de dados (JSON)</h2>
-        <p className="text-xs text-stone-500 max-w-3xl">
+      <div className="bg-white border border-line rounded-2xl p-5 sm:p-6 space-y-3">
+        <h2 className="font-heading text-lg font-bold text-ink">Exportação de dados (JSON)</h2>
+        <p className="text-sm text-ink-soft max-w-3xl leading-relaxed">
           Portabilidade do prontuário e plano de saída: exporte um paciente ou
           a clínica inteira em JSON estruturado. A exportação é registrada em
           auditoria e nunca inclui senhas, tokens ou chaves. Anexos/áudios vão
           como metadados — baixe os arquivos pela ficha do paciente.
         </p>
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" className="h-10 rounded-xl font-bold"
+          <Button variant="outline" className="h-10 rounded-xl font-semibold border-line text-ink"
             disabled={!form.patient_id}
             onClick={() => exportJson(`/export/patients/${form.patient_id}`, "prontuario.json")}>
             <Download size={16} className="mr-2" /> Exportar paciente selecionado
           </Button>
-          <Button variant="outline" className="h-10 rounded-xl font-bold"
+          <Button variant="outline" className="h-10 rounded-xl font-semibold border-line text-ink"
             onClick={() => exportJson("/export/clinic", "exportacao_clinica.json")}>
             <Download size={16} className="mr-2" /> Exportar clínica inteira
           </Button>

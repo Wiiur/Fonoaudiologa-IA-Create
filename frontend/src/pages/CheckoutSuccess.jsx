@@ -39,32 +39,32 @@ export default function CheckoutSuccess() {
   }, [loc.search, navigate]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] px-4">
-      <div className="bg-white border border-stone-200 rounded-3xl p-10 max-w-md w-full text-center shadow-sm">
+    <div className="min-h-screen flex items-center justify-center bg-mist px-4">
+      <div className="bg-white border border-line rounded-2xl p-6 sm:p-10 max-w-md w-full text-center">
         {status === "paid" ? (
           <>
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 size={28} />
+            <div className="w-14 h-14 rounded-2xl bg-mist text-pine flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 size={28} aria-hidden="true" />
             </div>
-            <h1 className="font-heading text-2xl font-bold text-stone-800">Pagamento confirmado!</h1>
-            <p className="text-stone-600 text-sm mt-2">O pacote foi quitado e contabilizado com sucesso.</p>
+            <h1 className="font-heading text-2xl font-bold text-ink">Pagamento confirmado!</h1>
+            <p className="text-ink text-sm mt-2">O pacote foi quitado e contabilizado com sucesso.</p>
           </>
         ) : status === "expired" ? (
           <>
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
-              <XCircle size={28} />
+            <div className="w-14 h-14 rounded-2xl bg-mist text-coral flex items-center justify-center mx-auto mb-4">
+              <XCircle size={28} aria-hidden="true" />
             </div>
-            <h1 className="font-heading text-2xl font-bold text-stone-800">Sessão expirada</h1>
+            <h1 className="font-heading text-2xl font-bold text-ink">Sessão expirada</h1>
           </>
         ) : (
           <>
-            <div className="w-12 h-12 rounded-full border-2 border-stone-200 border-t-[#D46F54] animate-spin mx-auto mb-4" />
-            <h1 className="font-heading text-xl font-bold text-stone-800">Confirmando pagamento…</h1>
-            <p className="text-stone-500 text-xs mt-2">Verificação {attempts + 1}/8</p>
+            <div role="status" aria-label="Confirmando pagamento" className="w-12 h-12 rounded-full border-2 border-line border-t-pine animate-spin mx-auto mb-4" />
+            <h1 className="font-heading text-xl font-bold text-ink">Confirmando pagamento…</h1>
+            <p className="text-ink-soft text-sm mt-2">Verificação {attempts + 1}/8</p>
           </>
         )}
         <Button onClick={() => navigate("/packages")} variant="outline" className="mt-6 rounded-xl font-bold" data-testid="back-packages">
-          Voltar para Gestão Financeira
+          Voltar para Faturamento
         </Button>
       </div>
     </div>

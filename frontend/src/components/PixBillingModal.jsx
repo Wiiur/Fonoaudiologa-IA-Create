@@ -52,7 +52,7 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
         toast.success("Cobrança Pix gerada com sucesso!");
       }
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Erro ao gerar Pix. Verifique se o seu Cofre está configurado.");
+      toast.error(error.response?.data?.detail || "Erro ao gerar Pix. Verifique se o cofre está configurado em Configurações.");
     } finally {
       setLoading(false);
     }
@@ -84,11 +84,11 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md bg-stone-50 rounded-2xl border-stone-200 p-0 overflow-hidden">
-        <DialogHeader className="bg-white p-6 border-b border-stone-200">
-          <DialogTitle className="font-heading text-xl text-stone-800 flex items-center gap-2">
-            <QrCode className="text-emerald-600" size={22} />
-            Gerar Cobrança Pix
+      <DialogContent className="sm:max-w-md bg-white rounded-2xl border-line p-0 overflow-hidden">
+        <DialogHeader className="bg-white p-6 border-b border-line">
+          <DialogTitle className="font-heading text-xl text-ink flex items-center gap-2">
+            <QrCode aria-hidden="true" className="text-pine" size={22} />
+            Cobrança Pix
           </DialogTitle>
         </DialogHeader>
 
@@ -96,16 +96,17 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
           {!pixData ? (
             /* PASSO 1: FORMULÁRIO DE GERAÇÃO */
             <form onSubmit={handleGeneratePix} className="space-y-4">
-              <div className="bg-emerald-50 border border-emerald-100 p-3 rounded-lg mb-4">
-                <p className="text-xs text-emerald-800 flex items-center gap-2">
-                  <Receipt size={14} />
+              <div className="bg-mist border border-line p-3 rounded-lg mb-4">
+                <p className="text-sm text-ink flex items-center gap-2">
+                  <Receipt size={14} aria-hidden="true" className="text-pine" />
                   Cobrança para: <strong>{patientName || "Paciente"}</strong>
                 </p>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Valor (R$)</Label>
-                <Input 
+                <Label htmlFor="pix-amount" className="text-sm font-bold text-ink mb-1.5 block">Valor (R$)</Label>
+                <Input
+                  id="pix-amount"
                   required
                   type="text"
                   inputMode="decimal"
@@ -118,8 +119,9 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Descrição da Cobrança</Label>
-                <Input 
+                <Label htmlFor="pix-description" className="text-sm font-bold text-ink mb-1.5 block">Descrição da cobrança</Label>
+                <Input
+                  id="pix-description"
                   required
                   type="text"
                   value={description}
@@ -130,8 +132,9 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Vencimento</Label>
-                <Input 
+                <Label htmlFor="pix-due-date" className="text-sm font-bold text-ink mb-1.5 block">Vencimento</Label>
+                <Input
+                  id="pix-due-date"
                   required
                   type="date"
                   value={dueDate}
@@ -143,23 +146,23 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
               <Button 
                 type="submit" 
                 disabled={loading}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 rounded-xl mt-4 shadow-md transition-colors"
+                className="w-full bg-pine hover:bg-pine-dark text-white font-bold h-12 rounded-xl mt-4"
               >
                 {loading ? <Loader2 size={18} className="animate-spin mr-2" /> : <QrCode size={18} className="mr-2" />}
-                {loading ? "Processando no Banco..." : "Gerar QR Code Pix"}
+                {loading ? "Gerando…" : "Gerar QR Code Pix"}
               </Button>
             </form>
           ) : (
             /* PASSO 2: EXIBIÇÃO DO QR CODE E COMPARTILHAMENTO */
-            <div className="flex flex-col items-center animate-in zoom-in-95 duration-300">
-              <h3 className="text-lg font-bold text-stone-800 mb-1">R$ {amount}</h3>
-              <p className="text-xs text-stone-500 mb-6">{description}</p>
+            <div className="flex flex-col items-center">
+              <h3 className="text-lg font-bold text-ink mb-1 tabular-nums">R$ {amount}</h3>
+              <p className="text-sm text-ink-soft mb-6">{description}</p>
 
               {/* QR Code gerado pelo Asaas em Base64 */}
-              <div className="bg-white p-3 rounded-2xl border border-stone-200 shadow-sm mb-6">
+              <div className="bg-white p-3 rounded-xl border border-line mb-6">
                 <img 
                   src={`data:image/jpeg;base64,${pixData.encoded_image}`} 
-                  alt="QR Code Pix" 
+                  alt="QR Code para pagamento Pix" 
                   className="w-48 h-48 object-contain"
                 />
               </div>
@@ -168,7 +171,8 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
                 <Button 
                   onClick={handleCopyPix}
                   variant="outline"
-                  className={`w-full h-11 font-bold ${copied ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-50' : 'bg-white border-stone-300 text-stone-700 hover:bg-stone-50'}`}
+                  aria-live="polite"
+                  className={`w-full h-11 font-bold ${copied ? 'bg-mist text-pine border-line hover:bg-mist' : 'bg-white border-line text-ink hover:bg-mist'}`}
                 >
                   {copied ? <CheckCircle2 size={18} className="mr-2" /> : <Copy size={18} className="mr-2" />}
                   {copied ? "Código Copiado!" : "Copiar Pix Copia e Cola"}
@@ -176,7 +180,7 @@ export default function PixBillingModal({ isOpen, onOpenChange, patientId, patie
 
                 <Button 
                   onClick={handleWhatsAppShare}
-                  className="w-full bg-[#25D366] hover:bg-[#1ebd5a] text-white font-bold h-11 shadow-sm"
+                  className="w-full bg-pine hover:bg-pine-dark text-white font-bold h-11"
                 >
                   <MessageCircle size={18} className="mr-2" />
                   Enviar via WhatsApp

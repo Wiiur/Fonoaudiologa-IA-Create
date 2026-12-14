@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Building2, ShieldCheck, User, Lock, Phone, Activity } from "lucide-react";
+import { ShieldCheck, User, Lock, Phone, Activity } from "lucide-react";
+
+import { TickMark } from "@/components/TickMark";
+
 import api from "@/lib/api";
 
 export default function TeamSetup() {
@@ -55,17 +58,16 @@ export default function TeamSetup() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3E7E4] flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-stone-200 animate-in slide-in-from-bottom-8 duration-700">
-        <div className="bg-[#D46F54] p-8 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full bg-white opacity-5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-          <Building2 size={48} className="text-white mx-auto mb-4 relative z-10" />
-          <h1 className="text-2xl font-heading font-bold text-white relative z-10">Bem-vindo(a) à Equipe</h1>
-          <p className="text-rose-100 text-sm mt-2 relative z-10">Configure seus acessos de segurança para entrar no sistema.</p>
+    <div className="min-h-screen bg-mist flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden border border-line">
+        <div className="bg-ink p-8 text-center">
+          <div className="w-12 h-12 rounded-xl bg-pine text-white flex items-center justify-center mx-auto mb-4"><TickMark size={28} variant="light" /></div>
+          <h1 className="text-2xl font-heading font-bold text-white">Bem-vindo(a) à equipe</h1>
+          <p className="text-sage text-sm mt-2">Configure seus acessos de segurança para entrar no sistema.</p>
         </div>
 
         <div className="p-8">
-          <div className="bg-emerald-50 text-emerald-700 p-4 rounded-xl text-xs font-medium flex gap-3 mb-6 border border-emerald-100">
+          <div className="bg-mist text-ink p-4 rounded-xl text-sm flex gap-3 mb-6 border border-line">
             <ShieldCheck size={24} className="shrink-0" />
             <p>
               <strong>Verificação concluída.</strong> Seu convite foi validado. Finalize preenchendo os dados abaixo, obrigatórios por normas de segurança e LGPD.
@@ -74,39 +76,39 @@ export default function TeamSetup() {
 
           <form onSubmit={handleCompleteSetup} className="space-y-4">
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 flex items-center gap-1">
-                <User size={14} /> CPF Pessoal
+              <Label htmlFor="team-cpf" className="text-sm font-bold text-ink mb-1.5 flex items-center gap-1">
+                <User size={14} aria-hidden="true" /> CPF pessoal
               </Label>
-              <Input required type="text" placeholder="000.000.000-00" value={formData.cpf} onChange={(e) => setFormData({ ...formData, cpf: e.target.value })} className="h-12 bg-stone-50" />
+              <Input id="team-cpf" autoComplete="off" required type="text" placeholder="000.000.000-00" value={formData.cpf} onChange={(e) => setFormData({ ...formData, cpf: e.target.value })} className="h-12 bg-mist" />
             </div>
 
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 flex items-center gap-1">
-                <Phone size={14} /> Telefone (WhatsApp)
+              <Label htmlFor="team-phone" className="text-sm font-bold text-ink mb-1.5 flex items-center gap-1">
+                <Phone size={14} aria-hidden="true" /> Telefone (WhatsApp)
               </Label>
-              <Input required type="tel" placeholder="(19) 99999-9999" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="h-12 bg-stone-50" />
+              <Input id="team-phone" autoComplete="tel" required type="tel" placeholder="(19) 99999-9999" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="h-12 bg-mist" />
             </div>
 
             <div className="pt-2">
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 flex items-center gap-1">
-                <Lock size={14} /> Nova Senha de Acesso
+              <Label htmlFor="team-password" className="text-sm font-bold text-ink mb-1.5 flex items-center gap-1">
+                <Lock size={14} aria-hidden="true" /> Nova senha de acesso
               </Label>
-              <Input required type="password" placeholder="Mínimo 6 caracteres" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="h-12 bg-stone-50" />
+              <Input id="team-password" autoComplete="new-password" required type="password" placeholder="Mínimo 6 caracteres" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="h-12 bg-mist" />
             </div>
 
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 block">Confirmar Senha</Label>
-              <Input required type="password" placeholder="Digite a senha novamente" value={formData.confirmPassword} onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })} className="h-12 bg-stone-50" />
+              <Label htmlFor="team-confirm-password" className="text-sm font-bold text-ink mb-1.5 block">Confirmar senha</Label>
+              <Input id="team-confirm-password" autoComplete="new-password" required type="password" placeholder="Digite a senha novamente" value={formData.confirmPassword} onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })} className="h-12 bg-mist" />
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full h-12 bg-stone-900 hover:bg-black text-white font-bold rounded-xl mt-4 text-base transition-transform hover:scale-[1.01]">
+            <Button type="submit" disabled={isLoading} className="w-full h-12 bg-pine hover:bg-pine-dark text-white font-bold rounded-xl mt-4 text-base">
               {isLoading ? <Activity className="animate-spin mr-2" size={20} /> : "Ativar Minha Conta"}
             </Button>
           </form>
         </div>
       </div>
 
-      <p className="text-stone-400 text-xs mt-6 font-medium">Plataforma Segura • Conformidade LGPD</p>
+      <p className="text-ink-soft text-sm mt-6">Plataforma Segura • Conformidade LGPD</p>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ShieldAlert, Search, Clock, Calendar, UserCheck, Eye,
-  FileText, DollarSign, Settings, RefreshCw, LogIn, Filter
+  ShieldAlert, Search, Clock, Calendar, Eye,
+  FileText, DollarSign, Settings, RefreshCw, LogIn
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -36,31 +36,31 @@ export default function AuditLogsPanel() {
       case "Financeiro":
         return {
           icon: <DollarSign size={14} />,
-          style: "bg-emerald-50 text-emerald-800 border-emerald-200",
+          style: "bg-mist text-pine-dark border-sage",
           label: "Financeiro"
         };
       case "Configurações":
         return {
           icon: <Settings size={14} />,
-          style: "bg-purple-50 text-purple-800 border-purple-200",
+          style: "bg-mist text-ink border-sage",
           label: "Configurações"
         };
       case "Documentos":
         return {
           icon: <FileText size={14} />,
-          style: "bg-blue-50 text-blue-800 border-blue-200",
+          style: "bg-mist text-pine-dark border-sage",
           label: "Documentos / PDF"
         };
       case "Acesso":
         return {
           icon: <LogIn size={14} />,
-          style: "bg-stone-100 text-stone-700 border-stone-200",
+          style: "bg-mist text-ink border-line",
           label: "Login / Acesso"
         };
       default:
         return {
           icon: <ShieldAlert size={14} />,
-          style: "bg-stone-100 text-stone-700 border-stone-200",
+          style: "bg-mist text-ink border-line",
           label: category || "Sistema"
         };
     }
@@ -73,23 +73,20 @@ export default function AuditLogsPanel() {
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in">
       {/* CABEÇALHO EXPLICATIVO E RESUMO */}
-      <div className="bg-white rounded-3xl p-6 md:p-8 border border-stone-200 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-stone-100">
+      <div className="card-clinical p-4 sm:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-line">
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-[#D46F54]/10 text-[#D46F54] rounded-2xl border border-[#D46F54]/20">
+            <div className="p-3 bg-mist text-pine-dark rounded-xl border border-sage">
               <ShieldAlert size={28} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-heading font-bold text-stone-800">
-                  Registro de Atividades do Sistema (Logs & Auditoria)
+                <h2 className="text-xl font-heading font-semibold text-ink">
+                  Auditoria de atividades
                 </h2>
-                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                  Monitoramento Ativo
-                </span>
               </div>
-              <p className="text-sm text-stone-500 mt-0.5">
-                Acompanhe tudo o que foi feito no sistema, quem executou a ação (Doutor ou Equipe), o dia e o horário exato.
+              <p className="text-sm text-ink-soft mt-0.5">
+                Quem fez o quê, em que dia e horário. A lista atualiza a cada 15 segundos.
               </p>
             </div>
           </div>
@@ -98,69 +95,72 @@ export default function AuditLogsPanel() {
             variant="outline"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="rounded-xl font-bold border-stone-200 text-stone-700 shrink-0"
+            className="min-h-[44px] rounded-xl font-semibold border-line text-ink shrink-0"
           >
             <RefreshCw size={15} className={`mr-2 ${isFetching ? "animate-spin" : ""}`} />
-            Atualizar Agora
+            Atualizar agora
           </Button>
         </div>
 
         {/* INDICADORES RÁPIDOS */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6">
-          <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block">
-              Total de Ações Registradas
+          <div className="bg-mist border border-line/80 rounded-2xl p-4">
+            <span className="text-xs font-medium uppercase tracking-wide text-ink-soft block">
+              Eventos nesta lista
             </span>
-            <span className="text-2xl font-heading font-black text-stone-800 mt-1 block">
+            <span className="text-2xl font-heading font-semibold text-ink mt-1 block">
               {logs.length}
             </span>
-            <span className="text-xs text-stone-500">Últimos eventos auditados</span>
+            <span className="text-xs text-ink-soft">Conforme busca e filtro atuais</span>
           </div>
 
-          <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">
-              Acessos a Fichas de Pacientes
+          <div className="bg-white border border-line rounded-2xl p-4">
+            <span className="text-xs font-medium uppercase tracking-wide text-ink-soft block">
+              Acessos a prontuários (na lista)
             </span>
-            <span className="text-2xl font-heading font-black text-amber-900 mt-1 block">
+            <span className="text-2xl font-heading font-semibold text-ink mt-1 block">
               {patientViews}
             </span>
-            <span className="text-xs text-amber-700">Visualizações e edições de prontuário</span>
+            <span className="text-xs text-ink-soft">Visualizações e edições</span>
           </div>
 
-          <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
-              Atividades Realizadas Hoje ({todayStr})
+          <div className="bg-white border border-line rounded-2xl p-4">
+            <span className="text-xs font-medium uppercase tracking-wide text-ink-soft block">
+              Eventos de hoje na lista ({todayStr})
             </span>
-            <span className="text-2xl font-heading font-black text-emerald-900 mt-1 block">
+            <span className="text-2xl font-heading font-semibold text-ink mt-1 block">
               {logsToday}
             </span>
-            <span className="text-xs text-emerald-700">Horário oficial de Brasília</span>
+            <span className="text-xs text-ink-soft">Data e hora de cada evento ao lado</span>
           </div>
         </div>
       </div>
 
       {/* BARRA DE BUSCA E FILTROS */}
-      <div className="bg-white rounded-3xl p-5 border border-stone-200 shadow-sm space-y-4">
+      <div className="card-clinical p-4 sm:p-5 space-y-4">
         <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
           <div className="relative w-full md:w-96">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por paciente, membro da equipe ou data..."
-              className="pl-10 h-11 bg-stone-50 rounded-xl border-stone-200"
+              aria-label="Buscar na auditoria por paciente, equipe ou data"
+              placeholder="Buscar por paciente, equipe ou data..."
+              className="pl-10 min-h-[44px] bg-white text-ink rounded-xl border-line"
             />
           </div>
 
           <div className="flex flex-wrap gap-1.5 w-full md:w-auto">
             {CATEGORIAS.map((cat) => (
               <button
+                type="button"
                 key={cat}
+                aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors ${
                   selectedCategory === cat
-                    ? "bg-stone-900 text-white shadow-sm"
-                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                    ? "bg-pine text-white"
+                    : "bg-mist text-ink-soft hover:bg-sage/60 hover:text-ink"
                 }`}
               >
                 {cat}
@@ -171,15 +171,16 @@ export default function AuditLogsPanel() {
 
         {/* LISTA DE EVENTOS DE FÁCIL LEITURA */}
         {isLoading ? (
-          <div className="py-12 text-center text-stone-400 font-bold text-sm animate-pulse">
-            Carregando histórico detalhado do sistema...
+          <div className="py-12 text-center text-ink-soft font-semibold text-sm animate-pulse">
+            Carregando auditoria…
           </div>
         ) : logs.length === 0 ? (
-          <div className="py-12 text-center bg-stone-50 rounded-2xl border border-dashed border-stone-200 text-stone-500 text-sm">
-            Nenhuma atividade encontrada para este filtro.
+          <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-line text-sm">
+            <p className="font-semibold text-ink">Nenhum evento com essa busca e filtro</p>
+            <p className="text-ink-soft mt-1">Limpe a busca ou escolha outra categoria para ver o histórico.</p>
           </div>
         ) : (
-          <div className="divide-y divide-stone-100">
+          <div className="divide-y divide-line">
             {logs.map((log) => {
               const badge = getCategoryBadge(log.category);
               const isDoctor = log.actor_role?.includes("Doutor");
@@ -187,7 +188,7 @@ export default function AuditLogsPanel() {
               return (
                 <div
                   key={log.id}
-                  className="py-4 px-3 hover:bg-stone-50/80 rounded-2xl transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="py-4 px-3 hover:bg-mist/80 rounded-2xl transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
                   {/* O QUE FOI FEITO E POR QUEM */}
                   <div className="flex items-start gap-3.5">
@@ -197,36 +198,36 @@ export default function AuditLogsPanel() {
 
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-sm text-stone-900">
+                        <span className="font-semibold text-sm text-ink">
                           {log.actor_name}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                          className={`text-xs font-medium px-2 py-0.5 rounded-md uppercase tracking-wide ${
                             isDoctor
-                              ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                              : "bg-orange-50 text-orange-700 border border-orange-200"
+                              ? "bg-mist text-pine-dark border border-sage"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
                           }`}
                         >
                           {log.actor_role}
                         </span>
-                        <span className="text-xs text-stone-400">({log.actor_email})</span>
+                        <span className="text-xs text-ink-soft">({log.actor_email})</span>
                       </div>
 
                       {/* Frase clara e entendível do que aconteceu */}
-                      <p className="text-sm text-stone-700 font-medium leading-relaxed">
+                      <p className="text-sm text-ink font-medium leading-relaxed">
                         {log.description}
                       </p>
                     </div>
                   </div>
 
                   {/* QUE DIA FEZ E QUE HORAS FEZ */}
-                  <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-2 shrink-0 bg-stone-100/70 md:bg-transparent px-3 py-2 md:p-0 rounded-xl">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-stone-700">
-                      <Calendar size={13} className="text-[#D46F54]" />
+                  <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center gap-2 shrink-0 bg-mist/70 md:bg-transparent px-3 py-2 md:p-0 rounded-xl">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                      <Calendar size={13} className="text-pine" />
                       <span>Dia {log.date_br}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-stone-500">
-                      <Clock size={13} className="text-stone-400" />
+                    <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-ink-soft">
+                      <Clock size={13} className="text-ink-soft" />
                       <span>às {log.time_br}</span>
                     </div>
                   </div>

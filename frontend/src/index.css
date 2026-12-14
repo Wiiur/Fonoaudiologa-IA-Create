@@ -2,83 +2,225 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Vox UI foundation (Phase 2A) — portal system "B" for the whole app.
+ * ink #173F35 · pine #0E6B5C · pine-dark #0A5549 · coral #C7512F (one CTA
+ * per view) · ochre #E9A13B (focus/graphic) · mist #EEF3F0 · sage #DCE8E1
+ * · line #D8E0DA · ink-soft #46524D. Radius: controls 8, cards 12,
+ * dialogs 16. Border OR shadow, never both.
+ */
 :root {
-  --bg-base: #eef3f0;
+  --ink: #173f35;
+  --pine: #0e6b5c;
+  --pine-dark: #0a5549;
+  --coral: #c7512f;
+  --ochre: #e9a13b;
+  --mist: #eef3f0;
+  --sage: #dce8e1;
+  --line: #d8e0da;
+  --ink-soft: #46524d;
+  --danger: #a63a2e;
+  --info: #2e5e8c;
+
+  /* Legacy aliases kept for existing inline styles */
+  --bg-base: var(--mist);
   --bg-surface: #ffffff;
-  --bg-subtle: #dce8e1;
-  --text-primary: #173f35;
-  --text-secondary: #46524d;
-  --text-tertiary: #46524d;
-  --brand: #0e6b5c;
-  --brand-hover: #0a5549;
-  --brand-muted: #dce8e1;
-  --sage: #6b8e7c;
-  --border: #d8e0da;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background: var(--bg-base);
-  color: var(--text-primary);
-  font-family: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-}
-
-h1, h2, h3, h4, h5, h6, .font-heading {
-  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.02em;
-}
-
-code, pre, .font-mono {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-}
-
-::selection {
-  background: var(--brand-muted);
-  color: var(--brand-hover);
+  --bg-subtle: var(--sage);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-soft);
+  --text-tertiary: var(--ink-soft);
+  --brand: var(--pine);
+  --brand-hover: var(--pine-dark);
+  --brand-muted: var(--sage);
 }
 
 @layer base {
   :root {
-    --background: 40 25% 97%;
-    --foreground: 24 10% 10%;
+    /* shadcn semantic vars, aligned to system B (HSL triplets) */
+    --background: 144 17% 94%; /* mist */
+    --foreground: 165 47% 17%; /* ink */
     --card: 0 0% 100%;
-    --card-foreground: 24 10% 10%;
+    --card-foreground: 165 47% 17%;
     --popover: 0 0% 100%;
-    --popover-foreground: 24 10% 10%;
-    --primary: 12 58% 58%;
+    --popover-foreground: 165 47% 17%;
+    --primary: 170 77% 24%; /* pine */
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 15% 94%;
-    --secondary-foreground: 24 10% 15%;
-    --muted: 40 15% 94%;
-    --muted-foreground: 25 8% 40%;
-    --accent: 12 58% 96%;
-    --accent-foreground: 12 58% 40%;
-    --destructive: 0 84% 60%;
+    --secondary: 145 21% 89%; /* sage */
+    --secondary-foreground: 165 47% 17%;
+    --muted: 144 17% 94%; /* mist */
+    --muted-foreground: 155 8% 30%; /* ink-soft */
+    --accent: 145 21% 89%; /* sage */
+    --accent-foreground: 170 79% 19%; /* pine-dark */
+    --destructive: 6 57% 42%; /* danger #A63A2E */
     --destructive-foreground: 0 0% 100%;
-    --border: 30 6% 90%;
-    --input: 30 6% 90%;
-    --ring: 12 58% 58%;
-    --radius: 0.5rem;
+    --border: 135 11% 86%; /* line */
+    --input: 140 12% 76%; /* darker than line so field edges read */
+    --ring: 35 80% 57%; /* ochre */
+    --radius: 0.5rem; /* 8px controls */
+    --chart-1: 170 77% 24%; /* pine */
+    --chart-2: 35 80% 57%; /* ochre */
+    --chart-3: 13 58% 48%; /* coral */
+    --chart-4: 209 51% 36%; /* info */
+    --chart-5: 155 8% 30%; /* ink-soft */
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
+
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+    margin: 0;
+    padding: 0;
+    line-height: 1.5;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+    letter-spacing: -0.02em;
+  }
+
+  code,
+  pre {
+    @apply font-mono;
+  }
+
+  ::selection {
+    background: var(--sage);
+    color: var(--pine-dark);
+  }
+
+  /* Visible focus everywhere (WCAG 2.2 AA). Primitives pair the ochre
+     ring with a pine border change, since ochre alone is low-contrast. */
+  :focus-visible {
+    outline: 3px solid var(--ochre);
+    outline-offset: 2px;
+  }
+
+  /* 44px touch targets on coarse pointers without forcing desktop
+     density to change. Primitives/nav are 44px+ at every size. */
+  @media (pointer: coarse) {
+    button,
+    [role="button"] {
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+    }
+  }
+
+  /* Prevent iOS focus zoom on plain (non-primitive) fields */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Page container: use instead of per-page max-w/px/py recipes */
+  .page-shell {
+    @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+  }
+
+  /* Resting surface: border, no shadow */
+  .card-clinical {
+    @apply rounded-xl border border-line bg-white p-5 text-ink;
+  }
+  .card-clinical-flush {
+    @apply overflow-hidden rounded-xl border border-line bg-white text-ink;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+
+  .input-clinical {
+    @apply flex min-h-11 w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink shadow-none transition-colors placeholder:text-ink-soft/70 focus-visible:border-pine focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre disabled:cursor-not-allowed disabled:bg-mist disabled:opacity-60 md:text-sm;
+  }
+  .input-clinical[aria-invalid="true"] {
+    @apply border-rose-600 focus-visible:border-rose-600;
+  }
+
+  .badge-clinical {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-mist px-2.5 py-1 text-xs font-semibold text-ink-soft;
+  }
+
+  /* Dense clinical table; wrap in .card-clinical-flush for the frame */
+  .table-clinical {
+    @apply w-full caption-bottom text-sm text-ink;
+    border-collapse: collapse;
+  }
+  .table-clinical thead {
+    background: var(--mist);
+  }
+  .table-clinical th {
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    text-align: left;
+    vertical-align: middle;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  .table-clinical td {
+    padding: 0.75rem;
+    vertical-align: middle;
+  }
+  .table-clinical tbody tr {
+    border-top: 1px solid var(--line);
+  }
+  .table-clinical tbody tr:hover {
+    background: #f7faf8;
+  }
+
+  /* Was used in 10+ places but never defined (audit finding 7) */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #b9c8be transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #b9c8be;
+    border-radius: 999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-soft);
   }
 }
 
 /* Print report styling */
 @media print {
-  .no-print { display: none !important; }
+  .no-print {
+    display: none !important;
+  }
   .print-page {
     background: white !important;
     padding: 32px !important;
@@ -87,18 +229,13 @@ code, pre, .font-mono {
 }
 
 /* Rich markdown output */
-.prose-clinical h1 { font-family: "Bricolage Grotesque"; font-size: 1.75rem; font-weight: 600; margin-top: 1.2em; margin-bottom: 0.6em; color: var(--text-primary); }
-.prose-clinical h2 { font-family: "Bricolage Grotesque"; font-size: 1.3rem; font-weight: 600; margin-top: 1.1em; margin-bottom: 0.5em; color: var(--text-primary); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-.prose-clinical h3 { font-family: "Bricolage Grotesque"; font-size: 1.1rem; font-weight: 500; margin-top: 1em; margin-bottom: 0.4em; }
-.prose-clinical p { margin: 0.5em 0; line-height: 1.65; color: var(--text-secondary); }
+.prose-clinical h1 { font-family: "Bricolage Grotesque", sans-serif; font-size: 1.75rem; font-weight: 600; margin-top: 1.2em; margin-bottom: 0.6em; color: var(--ink); }
+.prose-clinical h2 { font-family: "Bricolage Grotesque", sans-serif; font-size: 1.3rem; font-weight: 600; margin-top: 1.1em; margin-bottom: 0.5em; color: var(--ink); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.prose-clinical h3 { font-family: "Bricolage Grotesque", sans-serif; font-size: 1.1rem; font-weight: 500; margin-top: 1em; margin-bottom: 0.4em; color: var(--ink); }
+.prose-clinical p { margin: 0.5em 0; line-height: 1.65; color: var(--ink-soft); }
 .prose-clinical ul, .prose-clinical ol { margin: 0.4em 0 0.8em 1.2em; }
-.prose-clinical li { margin: 0.2em 0; line-height: 1.6; color: var(--text-secondary); }
-.prose-clinical strong { color: var(--text-primary); font-weight: 600; }
-.prose-clinical hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
-.prose-clinical code { background: var(--bg-subtle); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
-
-/* Patient portal: visible focus + reduced motion (WCAG 2.2 AA) */
-:focus-visible { outline: 3px solid #e9a13b; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
+.prose-clinical li { margin: 0.2em 0; line-height: 1.6; color: var(--ink-soft); }
+.prose-clinical strong { color: var(--ink); font-weight: 600; }
+.prose-clinical hr { border: none; border-top: 1px solid var(--line); margin: 1.5em 0; }
+.prose-clinical code { background: var(--sage); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+.prose-clinical a { color: var(--pine); text-underline-offset: 3px; }

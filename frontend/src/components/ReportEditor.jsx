@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   AlertTriangle, BadgeCheck, Check, FileDown, FilePlus2, History, ListChecks,
-  Loader2, Lock, Printer, Save, ShieldCheck, Sparkles, SpellCheck, X,
+  Loader2, Lock, PenLine, Printer, Save, ShieldCheck, SpellCheck, X,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -89,8 +89,8 @@ export function normalizeReportStatus(status) {
 
 export const REPORT_STATUS_META = {
   draft: { label: "Rascunho", chipClass: "bg-amber-50 text-amber-800 ring-amber-200" },
-  reviewed: { label: "Revisado", chipClass: "bg-sky-50 text-sky-800 ring-sky-200" },
-  finalized: { label: "Finalizado", chipClass: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
+  reviewed: { label: "Revisado", chipClass: "bg-mist text-pine-dark ring-sage" },
+  finalized: { label: "Finalizado", chipClass: "bg-pine text-white ring-pine" },
 };
 
 const FORMAT_OPTIONS = [
@@ -658,7 +658,7 @@ export default function ReportEditor({
   return (
     <>
       <Dialog open={open} onOpenChange={requestClose}>
-        <DialogContent className="report-dialog hide-default-close flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-stone-200 bg-stone-100 p-0 sm:rounded-3xl">
+        <DialogContent className="report-dialog hide-default-close flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-line bg-mist p-0 sm:rounded-2xl">
           <DialogTitle className="sr-only">Editor de relatório</DialogTitle>
           <DialogDescription className="sr-only">
             Edite o relatório, corrija a escrita com revisão sugestão a sugestão,
@@ -666,7 +666,7 @@ export default function ReportEditor({
           </DialogDescription>
 
           {/* Header */}
-          <div className="shrink-0 border-b border-stone-200 bg-white px-4 py-3 sm:px-6">
+          <div className="shrink-0 border-b border-line bg-white px-4 py-3 sm:px-6">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <label htmlFor="report-title" className="sr-only">Título do relatório</label>
@@ -676,10 +676,10 @@ export default function ReportEditor({
                   disabled={isFinalized}
                   onChange={(e) => { setTitle(e.target.value); markEdited(); }}
                   placeholder="Título do relatório ou laudo"
-                  className="h-11 border-transparent bg-transparent px-2 font-heading text-lg font-bold text-stone-800 shadow-none hover:border-stone-200 focus-visible:border-stone-300 sm:text-xl"
+                  className="h-11 border-transparent bg-transparent px-2 font-heading text-lg font-semibold text-ink shadow-none hover:border-line focus-visible:border-line sm:text-xl"
                 />
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 text-xs text-stone-500">
-                  {patientName && <span className="font-medium text-stone-600">{patientName}</span>}
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 text-xs text-ink-soft">
+                  {patientName && <span className="font-medium text-ink-soft">{patientName}</span>}
                   <span aria-live="polite">
                     {wordCount} {wordCount === 1 ? "palavra" : "palavras"}
                   </span>
@@ -689,8 +689,8 @@ export default function ReportEditor({
                     {statusMeta.label}
                   </span>
                   {engineChip && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 ring-1 ring-indigo-200">
-                      <Sparkles size={12} aria-hidden="true" /> {engineChip}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-mist px-2.5 py-0.5 font-semibold text-pine-dark ring-1 ring-sage">
+                      <PenLine size={12} aria-hidden="true" /> {engineChip}
                     </span>
                   )}
                 </div>
@@ -699,7 +699,7 @@ export default function ReportEditor({
                 type="button"
                 onClick={() => requestClose(false)}
                 aria-label="Fechar editor"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D46F54]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-mist hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -713,7 +713,7 @@ export default function ReportEditor({
                 value={format}
                 disabled={isFinalized}
                 onChange={(e) => { setFormat(e.target.value); markEdited(); }}
-                className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm font-medium text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D46F54] disabled:opacity-50"
+                className="h-11 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50"
               >
                 {formatOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -723,16 +723,16 @@ export default function ReportEditor({
                 type="button"
                 disabled={isFinalized || anyBusy}
                 onClick={() => setDraftOpen(true)}
-                className="min-h-11 rounded-xl bg-indigo-600 font-bold text-white hover:bg-indigo-700"
+                className="min-h-11 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark"
               >
-                <Sparkles size={16} aria-hidden="true" /> Rascunhar a partir da ficha
+                <PenLine size={16} aria-hidden="true" /> Rascunhar a partir da ficha
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 disabled={isFinalized || anyBusy}
                 onClick={() => setCorrectOpen(true)}
-                className="min-h-11 rounded-xl border-indigo-300 bg-indigo-50 font-bold text-indigo-800 hover:bg-indigo-100"
+                className="min-h-11 rounded-xl border-sage bg-mist font-semibold text-pine-dark hover:bg-mist"
               >
                 <SpellCheck size={16} aria-hidden="true" /> Corrigir escrita
               </Button>
@@ -742,7 +742,7 @@ export default function ReportEditor({
                   variant="outline"
                   disabled={anyBusy}
                   onClick={exportPdf}
-                  className="min-h-11 rounded-xl font-bold"
+                  className="min-h-11 rounded-xl font-semibold"
                 >
                   {busy.export
                     ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -753,7 +753,7 @@ export default function ReportEditor({
                   type="button"
                   variant="outline"
                   onClick={() => window.print()}
-                  className="min-h-11 rounded-xl font-bold"
+                  className="min-h-11 rounded-xl font-semibold"
                 >
                   <Printer size={16} aria-hidden="true" /> Imprimir
                 </Button>
@@ -766,19 +766,19 @@ export default function ReportEditor({
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:px-5 lg:flex-row lg:items-start">
               <div className="min-w-0 flex-1">
                 {draftBanner && (
-                  <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
-                    <Sparkles size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-sage bg-mist p-4 text-sm text-ink">
+                    <PenLine size={18} className="mt-0.5 shrink-0 text-pine-dark" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold">Rascunho gerado — revise antes de finalizar</p>
-                      <p className="mt-0.5 text-indigo-800">
+                      <p className="font-semibold">Rascunho gerado — revise antes de finalizar</p>
+                      <p className="mt-0.5 text-pine-dark">
                         O texto foi montado a partir da ficha do paciente
                         {engineChip ? ` (${engineChip})` : ""}. Confira cada informação,
                         ajuste o que for necessário e só então salve e finalize.
                       </p>
                       {sources.length > 0 && (
                         <div className="mt-2">
-                          <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Fontes utilizadas</p>
-                          <ul className="mt-1 list-disc space-y-0.5 ps-5 text-indigo-800">
+                          <p className="text-xs font-medium uppercase tracking-wide text-pine-dark">Fontes utilizadas</p>
+                          <ul className="mt-1 list-disc space-y-0.5 ps-5 text-pine-dark">
                             {sources.map((s, i) => <li key={i}>{sourceLabel(s)}</li>)}
                           </ul>
                         </div>
@@ -788,7 +788,7 @@ export default function ReportEditor({
                       type="button"
                       onClick={() => setDraftBanner(false)}
                       aria-label="Dispensar aviso de rascunho"
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-indigo-700 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-pine-dark hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine"
                     >
                       <X size={18} aria-hidden="true" />
                     </button>
@@ -799,7 +799,7 @@ export default function ReportEditor({
                   <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                     <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
                     <p>
-                      <span className="font-bold">Editado após a revisão.</span>{" "}
+                      <span className="font-semibold">Editado após a revisão.</span>{" "}
                       O relatório voltou para rascunho; marque como revisado novamente antes de finalizar.
                     </p>
                   </div>
@@ -813,13 +813,13 @@ export default function ReportEditor({
                 )}
 
                 {/* A4-like page on stone */}
-                <div ref={pageRef} className="report-print-area scroll-mt-4 rounded-2xl bg-stone-200/70 p-2 sm:p-5">
+                <div ref={pageRef} className="report-print-area scroll-mt-4 rounded-2xl bg-mist p-2 sm:p-5">
                   <div className="report-print-header">
                     <h1 style={{ fontSize: 20, fontWeight: 700 }}>{title}</h1>
                     {patientName && <p>{patientName}</p>}
                   </div>
                   <div className={`report-editor ${isFinalized ? "is-readonly" : ""}`}>
-                    <div className="report-page-sheet mx-auto w-full max-w-[820px] rounded-md bg-white shadow-[0_10px_36px_-14px_rgba(41,37,36,0.45)] ring-1 ring-stone-200">
+                    <div className="report-page-sheet mx-auto w-full max-w-[820px] rounded-md bg-white ring-1 ring-line">
                       <ReactQuill
                         ref={quillRef}
                         theme="snow"
@@ -837,12 +837,12 @@ export default function ReportEditor({
 
                 {/* Addendum (finalized only) */}
                 {isFinalized && (
-                  <section aria-labelledby="addendum-title" className="mt-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-                    <h3 id="addendum-title" className="flex items-center gap-2 font-heading text-base font-bold text-stone-800">
-                      <FilePlus2 size={18} className="text-[#D46F54]" aria-hidden="true" />
+                  <section aria-labelledby="addendum-title" className="mt-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+                    <h3 id="addendum-title" className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
+                      <FilePlus2 size={18} className="text-pine" aria-hidden="true" />
                       Adicionar adendo
                     </h3>
-                    <p className="mt-1 text-sm text-stone-500">
+                    <p className="mt-1 text-sm text-ink-soft">
                       O relatório finalizado não pode ser editado. Registre complementos
                       como adendo, que fica anexado ao documento.
                     </p>
@@ -853,13 +853,13 @@ export default function ReportEditor({
                       onChange={(e) => setAddendumText(e.target.value)}
                       rows={4}
                       placeholder="Texto do adendo…"
-                      className="mt-3 min-h-11 bg-stone-50"
+                      className="mt-3 min-h-11 bg-mist"
                     />
                     <Button
                       type="button"
                       disabled={!addendumText.trim() || anyBusy}
                       onClick={submitAddendum}
-                      className="mt-3 min-h-11 w-full rounded-xl bg-[#D46F54] font-bold text-white hover:bg-[#B75C46] sm:w-auto"
+                      className="mt-3 min-h-11 w-full rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark sm:w-auto"
                     >
                       {busy.addendum
                         ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -871,9 +871,9 @@ export default function ReportEditor({
 
                 {/* Version history */}
                 {versions.length > 0 && (
-                  <section aria-labelledby="versions-title" className="mt-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
-                    <h3 id="versions-title" className="flex items-center gap-2 font-heading text-base font-bold text-stone-800">
-                      <History size={18} className="text-[#D46F54]" aria-hidden="true" />
+                  <section aria-labelledby="versions-title" className="mt-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+                    <h3 id="versions-title" className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
+                      <History size={18} className="text-pine" aria-hidden="true" />
                       Histórico de versões
                     </h3>
                     <ol className="mt-3 space-y-3">
@@ -882,29 +882,29 @@ export default function ReportEditor({
                         const kind = version.type || version.action || version.kind || "versão";
                         const preview = stripHtml(version.content_html || version.content || "").trim();
                         return (
-                          <li key={version.id ?? i} className="rounded-xl bg-stone-50 p-3 text-sm ring-1 ring-stone-100">
+                          <li key={version.id ?? i} className="rounded-xl bg-mist p-3 text-sm ring-1 ring-line">
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="font-bold capitalize text-stone-700">
+                              <span className="font-semibold capitalize text-ink">
                                 {version.version ? `Versão ${version.version}` : kind}
                               </span>
                               {version.status && (
-                                <span className="text-xs font-semibold text-stone-500">
+                                <span className="text-xs font-semibold text-ink-soft">
                                   {REPORT_STATUS_META[normalizeReportStatus(version.status)].label}
                                 </span>
                               )}
                               {when && (
-                                <time className="text-xs text-stone-500" dateTime={when}>
+                                <time className="text-xs text-ink-soft" dateTime={when}>
                                   {new Date(when).toLocaleString("pt-BR")}
                                 </time>
                               )}
                               {(version.author || version.created_by) && (
-                                <span className="text-xs text-stone-500">
+                                <span className="text-xs text-ink-soft">
                                   por {version.author || version.created_by}
                                 </span>
                               )}
                             </div>
                             {preview && (
-                              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-stone-600">
+                              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-ink-soft">
                                 {preview.slice(0, 400)}
                               </p>
                             )}
@@ -920,14 +920,14 @@ export default function ReportEditor({
               {suggestions.length > 0 && (
                 <aside
                   aria-labelledby="suggestions-title"
-                  className="order-first w-full shrink-0 rounded-2xl border border-indigo-200 bg-white shadow-sm lg:order-none lg:sticky lg:top-4 lg:w-[360px]"
+                  className="order-first w-full shrink-0 rounded-2xl border border-sage bg-white lg:order-none lg:sticky lg:top-4 lg:w-[360px]"
                 >
-                  <div className="border-b border-stone-100 p-4">
-                    <h3 id="suggestions-title" className="flex items-center gap-2 font-heading text-base font-bold text-stone-800">
-                      <ListChecks size={18} className="text-indigo-600" aria-hidden="true" />
+                  <div className="border-b border-line p-4">
+                    <h3 id="suggestions-title" className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
+                      <ListChecks size={18} className="text-pine" aria-hidden="true" />
                       Sugestões de correção
                     </h3>
-                    <p className="mt-1 text-sm text-stone-500" aria-live="polite">
+                    <p className="mt-1 text-sm text-ink-soft" aria-live="polite">
                       {reviewedCount} de {suggestions.length}{" "}
                       {suggestions.length === 1 ? "revisada" : "revisadas"}
                       {correctMeta?.mode === "reescrita"
@@ -936,7 +936,7 @@ export default function ReportEditor({
                       {engineChip ? ` · ${engineChip}` : ""}
                     </p>
                     <div
-                      className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"
+                      className="mt-3 h-2 overflow-hidden rounded-full bg-mist"
                       role="progressbar"
                       aria-valuemin={0}
                       aria-valuemax={suggestions.length}
@@ -944,7 +944,7 @@ export default function ReportEditor({
                       aria-label="Progresso da revisão das sugestões"
                     >
                       <div
-                        className="h-full rounded-full bg-indigo-500 transition-all"
+                        className="h-full rounded-full bg-pine transition-all"
                         style={{ width: `${suggestions.length ? (reviewedCount / suggestions.length) * 100 : 0}%` }}
                       />
                     </div>
@@ -953,7 +953,7 @@ export default function ReportEditor({
                         <Button
                           type="button"
                           onClick={acceptAllSuggestions}
-                          className="min-h-11 flex-1 rounded-xl bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+                          className="min-h-11 flex-1 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark"
                         >
                           <Check size={16} aria-hidden="true" /> Aceitar todas
                         </Button>
@@ -961,7 +961,7 @@ export default function ReportEditor({
                           type="button"
                           variant="outline"
                           onClick={rejectAllSuggestions}
-                          className="min-h-11 flex-1 rounded-xl font-bold"
+                          className="min-h-11 flex-1 rounded-xl font-semibold"
                         >
                           Rejeitar todas
                         </Button>
@@ -971,7 +971,7 @@ export default function ReportEditor({
                         type="button"
                         variant="outline"
                         onClick={() => setSuggestions([])}
-                        className="mt-3 min-h-11 w-full rounded-xl font-bold"
+                        className="mt-3 min-h-11 w-full rounded-xl font-semibold"
                       >
                         Fechar painel
                       </Button>
@@ -984,8 +984,8 @@ export default function ReportEditor({
                         onMouseEnter={() => highlightSuggestion(sug)}
                         className={`rounded-xl border p-3 text-sm transition-opacity ${
                           sug.state === "pending"
-                            ? "border-stone-200 bg-white"
-                            : "border-stone-100 bg-stone-50 opacity-70"
+                            ? "border-line bg-white"
+                            : "border-line bg-mist opacity-70"
                         }`}
                       >
                         <button
@@ -994,26 +994,26 @@ export default function ReportEditor({
                           onClick={() => highlightSuggestion(sug, true)}
                           onFocus={() => highlightSuggestion(sug)}
                           aria-label={`Localizar no texto: ${sug.original}`}
-                          className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-default"
+                          className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:cursor-default"
                         >
                           <span className="flex flex-wrap items-center gap-2">
                             {sug.category && (
-                              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-100">
+                              <span className="rounded-full bg-mist px-2 py-0.5 text-xs font-semibold text-pine-dark ring-1 ring-mist">
                                 {CATEGORY_LABELS[sug.category] || sug.category}
                               </span>
                             )}
                             {sug.state === "accepted" && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                                 <Check size={14} aria-hidden="true" /> Aceita
                               </span>
                             )}
                             {sug.state === "rejected" && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold text-stone-500">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-soft">
                                 <X size={14} aria-hidden="true" /> Rejeitada
                               </span>
                             )}
                             {sug.state === "stale" && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
                                 <AlertTriangle size={14} aria-hidden="true" /> Invalidada pela edição
                               </span>
                             )}
@@ -1022,13 +1022,13 @@ export default function ReportEditor({
                             <span className="font-semibold text-rose-700 line-through decoration-rose-300">
                               {sug.original || "(trecho vazio)"}
                             </span>
-                            <span aria-hidden="true" className="mx-1.5 text-stone-400">→</span>
+                            <span aria-hidden="true" className="mx-1.5 text-ink-soft">→</span>
                             <span className="font-semibold text-emerald-700">
                               {sug.suggestion || "(remover)"}
                             </span>
                           </span>
                           {sug.reason && (
-                            <span className="mt-1 block text-stone-500">{sug.reason}</span>
+                            <span className="mt-1 block text-ink-soft">{sug.reason}</span>
                           )}
                         </button>
                         {sug.state === "pending" && (
@@ -1036,7 +1036,7 @@ export default function ReportEditor({
                             <Button
                               type="button"
                               onClick={() => acceptSuggestion(sug)}
-                              className="min-h-11 flex-1 rounded-xl bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+                              className="min-h-11 flex-1 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark"
                             >
                               Aceitar
                             </Button>
@@ -1044,7 +1044,7 @@ export default function ReportEditor({
                               type="button"
                               variant="outline"
                               onClick={() => rejectSuggestion(sug)}
-                              className="min-h-11 flex-1 rounded-xl font-bold"
+                              className="min-h-11 flex-1 rounded-xl font-semibold"
                             >
                               Rejeitar
                             </Button>
@@ -1059,7 +1059,7 @@ export default function ReportEditor({
           </div>
 
           {/* Footer lifecycle actions */}
-          <div className="shrink-0 border-t border-stone-200 bg-white px-4 py-3 sm:px-6">
+          <div className="shrink-0 border-t border-line bg-white px-4 py-3 sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
               {!isFinalized && (
                 <>
@@ -1068,7 +1068,7 @@ export default function ReportEditor({
                     variant="outline"
                     disabled={anyBusy}
                     onClick={() => saveDraft().catch(() => {})}
-                    className="min-h-11 flex-1 rounded-xl font-bold sm:flex-none"
+                    className="min-h-11 flex-1 rounded-xl font-semibold sm:flex-none"
                   >
                     {busy.save
                       ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -1080,7 +1080,7 @@ export default function ReportEditor({
                     variant="outline"
                     disabled={anyBusy || status === "reviewed"}
                     onClick={() => { setAttested(false); setAttestMode("review"); }}
-                    className="min-h-11 flex-1 rounded-xl border-sky-300 bg-sky-50 font-bold text-sky-800 hover:bg-sky-100 sm:flex-none"
+                    className="min-h-11 flex-1 rounded-xl border-sage bg-mist font-semibold text-pine-dark hover:bg-sage/50 sm:flex-none"
                   >
                     <BadgeCheck size={16} aria-hidden="true" />
                     {status === "reviewed" ? "Revisado" : "Marcar como revisado"}
@@ -1092,12 +1092,12 @@ export default function ReportEditor({
                       ? "Marque o relatório como revisado antes de finalizar"
                       : undefined}
                     onClick={() => { setAttested(false); setAttestMode("finalize"); }}
-                    className="min-h-11 flex-1 rounded-xl bg-[#D46F54] font-bold text-white hover:bg-[#B75C46] sm:flex-none"
+                    className="min-h-11 flex-1 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark sm:flex-none"
                   >
                     <Lock size={16} aria-hidden="true" /> Finalizar
                   </Button>
                   {status !== "reviewed" && (
-                    <p className="w-full text-xs text-stone-500 sm:w-auto">
+                    <p className="w-full text-xs text-ink-soft sm:w-auto">
                       Para finalizar, primeiro marque como revisado.
                     </p>
                   )}
@@ -1113,7 +1113,7 @@ export default function ReportEditor({
                 type="button"
                 variant="ghost"
                 onClick={() => requestClose(false)}
-                className="ms-auto min-h-11 rounded-xl font-bold text-stone-600"
+                className="ms-auto min-h-11 rounded-xl font-semibold text-ink-soft"
               >
                 Fechar
               </Button>
@@ -1124,13 +1124,13 @@ export default function ReportEditor({
 
       {/* Correction mode choice */}
       <Dialog open={correctOpen} onOpenChange={setCorrectOpen}>
-        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-3xl bg-white p-6">
+        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-2xl bg-white p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-stone-800">
-              <SpellCheck size={20} className="text-indigo-600" aria-hidden="true" />
+            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-ink">
+              <SpellCheck size={20} className="text-pine" aria-hidden="true" />
               Corrigir escrita
             </DialogTitle>
-            <DialogDescription className="text-stone-500">
+            <DialogDescription className="text-ink-soft">
               Escolha o tipo de correção. Nenhuma alteração é aplicada
               automaticamente: você aceita ou rejeita cada sugestão.
             </DialogDescription>
@@ -1151,10 +1151,10 @@ export default function ReportEditor({
             ].map((option) => (
               <label
                 key={option.value}
-                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500 ${
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-pine ${
                   correctMode === option.value
-                    ? "border-indigo-400 bg-indigo-50"
-                    : "border-stone-200 bg-white hover:border-stone-300"
+                    ? "border-pine bg-mist"
+                    : "border-line bg-white hover:border-line"
                 }`}
               >
                 <input
@@ -1163,11 +1163,11 @@ export default function ReportEditor({
                   value={option.value}
                   checked={correctMode === option.value}
                   onChange={() => setCorrectMode(option.value)}
-                  className="mt-1 h-5 w-5 shrink-0 accent-indigo-600"
+                  className="mt-1 h-5 w-5 shrink-0 accent-pine"
                 />
                 <span>
-                  <span className="block font-bold text-stone-800">{option.title}</span>
-                  <span className="mt-0.5 block text-sm text-stone-500">{option.text}</span>
+                  <span className="block font-semibold text-ink">{option.title}</span>
+                  <span className="mt-0.5 block text-sm text-ink-soft">{option.text}</span>
                 </span>
               </label>
             ))}
@@ -1177,7 +1177,7 @@ export default function ReportEditor({
               type="button"
               variant="outline"
               onClick={() => setCorrectOpen(false)}
-              className="min-h-11 rounded-xl font-bold"
+              className="min-h-11 rounded-xl font-semibold"
             >
               Cancelar
             </Button>
@@ -1185,7 +1185,7 @@ export default function ReportEditor({
               type="button"
               disabled={busy.correct}
               onClick={runCorrection}
-              className="min-h-11 rounded-xl bg-indigo-600 font-bold text-white hover:bg-indigo-700"
+              className="min-h-11 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark"
             >
               {busy.correct
                 ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -1198,21 +1198,21 @@ export default function ReportEditor({
 
       {/* Draft from record */}
       <Dialog open={draftOpen} onOpenChange={setDraftOpen}>
-        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-3xl bg-white p-6">
+        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-2xl bg-white p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-stone-800">
-              <Sparkles size={20} className="text-indigo-600" aria-hidden="true" />
+            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-ink">
+              <PenLine size={20} className="text-pine" aria-hidden="true" />
               Rascunhar a partir da ficha
             </DialogTitle>
-            <DialogDescription className="text-stone-500">
+            <DialogDescription className="text-ink-soft">
               Um rascunho será montado com os dados da ficha do paciente
               {patientName ? ` (${patientName})` : ""}. Ele substitui o texto
               atual do editor e deve ser revisado antes de salvar.
             </DialogDescription>
           </DialogHeader>
           <div>
-            <label htmlFor="draft-instructions" className="mb-1 block text-sm font-bold text-stone-700">
-              Instruções adicionais <span className="font-normal text-stone-400">(opcional)</span>
+            <label htmlFor="draft-instructions" className="mb-1 block text-sm font-semibold text-ink">
+              Instruções adicionais <span className="font-normal text-ink-soft">(opcional)</span>
             </label>
             <Textarea
               id="draft-instructions"
@@ -1220,7 +1220,7 @@ export default function ReportEditor({
               onChange={(e) => setDraftInstructions(e.target.value)}
               rows={3}
               placeholder="Ex.: destacar a evolução nas últimas sessões e a conduta sugerida."
-              className="min-h-11 bg-stone-50"
+              className="min-h-11 bg-mist"
             />
           </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -1228,7 +1228,7 @@ export default function ReportEditor({
               type="button"
               variant="outline"
               onClick={() => setDraftOpen(false)}
-              className="min-h-11 rounded-xl font-bold"
+              className="min-h-11 rounded-xl font-semibold"
             >
               Cancelar
             </Button>
@@ -1236,11 +1236,11 @@ export default function ReportEditor({
               type="button"
               disabled={busy.draft}
               onClick={runDraftFromRecord}
-              className="min-h-11 rounded-xl bg-indigo-600 font-bold text-white hover:bg-indigo-700"
+              className="min-h-11 rounded-xl bg-pine font-semibold text-white hover:bg-pine-dark"
             >
               {busy.draft
                 ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                : <Sparkles size={16} aria-hidden="true" />}
+                : <PenLine size={16} aria-hidden="true" />}
               {busy.draft ? "Gerando rascunho…" : "Gerar rascunho"}
             </Button>
           </div>
@@ -1252,15 +1252,15 @@ export default function ReportEditor({
         open={attestMode !== null}
         onOpenChange={(next) => { if (!next) { setAttestMode(null); setAttested(false); } }}
       >
-        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-3xl bg-white p-6">
+        <DialogContent className="hide-default-close w-[94vw] max-w-lg rounded-2xl bg-white p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-stone-800">
+            <DialogTitle className="flex items-center gap-2 font-heading text-xl text-ink">
               {attestMode === "finalize"
-                ? <Lock size={20} className="text-[#D46F54]" aria-hidden="true" />
+                ? <Lock size={20} className="text-pine" aria-hidden="true" />
                 : <BadgeCheck size={20} className="text-sky-600" aria-hidden="true" />}
               {attestMode === "finalize" ? "Finalizar relatório" : "Marcar como revisado"}
             </DialogTitle>
-            <DialogDescription className="text-stone-500">
+            <DialogDescription className="text-ink-soft">
               {attestMode === "finalize"
                 ? "Depois de finalizado, o relatório fica somente leitura e só pode receber adendos."
                 : "A revisão confirma que o conteúdo foi conferido e libera a finalização."}
@@ -1269,7 +1269,7 @@ export default function ReportEditor({
           </DialogHeader>
           <label
             htmlFor="attestation"
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-700 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#D46F54]"
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-line bg-mist p-4 text-sm text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-pine"
           >
             <Checkbox
               id="attestation"
@@ -1287,7 +1287,7 @@ export default function ReportEditor({
               type="button"
               variant="outline"
               onClick={() => { setAttestMode(null); setAttested(false); }}
-              className="min-h-11 rounded-xl font-bold"
+              className="min-h-11 rounded-xl font-semibold"
             >
               Cancelar
             </Button>
@@ -1295,9 +1295,9 @@ export default function ReportEditor({
               type="button"
               disabled={!attested || anyBusy}
               onClick={confirmAttestation}
-              className={`min-h-11 rounded-xl font-bold text-white ${
+              className={`min-h-11 rounded-xl font-semibold text-white ${
                 attestMode === "finalize"
-                  ? "bg-[#D46F54] hover:bg-[#B75C46]"
+                  ? "bg-pine hover:bg-pine-dark"
                   : "bg-sky-600 hover:bg-sky-700"
               }`}
             >
@@ -1312,11 +1312,11 @@ export default function ReportEditor({
 
       {/* Discard guard */}
       <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <DialogContent className="hide-default-close w-[94vw] max-w-sm rounded-3xl bg-white p-6 text-center">
-          <DialogTitle className="font-heading text-lg text-stone-800">
+        <DialogContent className="hide-default-close w-[94vw] max-w-sm rounded-2xl bg-white p-6 text-center">
+          <DialogTitle className="font-heading text-lg text-ink">
             Descartar alterações?
           </DialogTitle>
-          <DialogDescription className="text-sm text-stone-500">
+          <DialogDescription className="text-sm text-ink-soft">
             Há alterações não salvas neste relatório. Se fechar agora, elas serão perdidas.
           </DialogDescription>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -1324,14 +1324,14 @@ export default function ReportEditor({
               type="button"
               variant="outline"
               onClick={() => setDiscardOpen(false)}
-              className="min-h-11 flex-1 rounded-xl font-bold"
+              className="min-h-11 flex-1 rounded-xl font-semibold"
             >
               Continuar editando
             </Button>
             <Button
               type="button"
               onClick={() => { setDiscardOpen(false); onOpenChange(false); }}
-              className="min-h-11 flex-1 rounded-xl bg-rose-600 font-bold text-white hover:bg-rose-700"
+              className="min-h-11 flex-1 rounded-xl bg-rose-600 font-semibold text-white hover:bg-rose-700"
             >
               Descartar
             </Button>

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import PixBillingModal from '../components/PixBillingModal';
 import { ConsentsSection, TherapeuticPlanSection, AnamneseSection } from '../components/ClinicalSections';
 
@@ -17,12 +18,13 @@ import {
   Phone, Target, Lock, CheckCircle2, XCircle, X, FileClock, Paperclip, BarChart, 
   UploadCloud, File, Image as ImageIcon, Music, Video, Trash2, Download,
   Folder, FolderPlus, FolderOpen, ChevronRight, Eye, Plus, Home, Stethoscope, 
-  CheckSquare, Calendar, Award, Sparkles, LayoutTemplate, Save, CircleDollarSign,
-  Bot, PenTool, ClipboardList, ClipboardEdit, RotateCcw, Share2, BrainCircuit, 
+  CheckSquare, Calendar, Award, LayoutTemplate, MoreHorizontal, Lightbulb, Save, CircleDollarSign,
+  PenTool, ClipboardList, ClipboardEdit, RotateCcw, Share2, 
   Mic, AlertCircle, ExternalLink, AudioLines, DollarSign, Receipt, TrendingUp, ShieldAlert, Smartphone, Wallet, Table2, Info, HelpCircle
 } from 'lucide-react';
 
 import ReportEditor, { normalizeReportStatus, REPORT_STATUS_META } from '../components/ReportEditor';
+import { EmptyState } from '@/components/EmptyState';
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -320,7 +322,7 @@ export default function PatientDetail() {
 
  const createActivityMutation = useMutation({
     mutationFn: async (payload) => {
-      // 🚀 INJETA O STATUS "EM ANDAMENTO" E OS DIAS DA SEMANA
+      // INJETA O STATUS "EM ANDAMENTO" E OS DIAS DA SEMANA
       const atividadeCompleta = {
         ...payload,
         status: "in_progress",
@@ -407,7 +409,7 @@ export default function PatientDetail() {
 
   const addFinanceRecordMutation = useMutation({ 
     mutationFn: async (payload) => {
-      // 🚀 AQUI ESTAVA O PROBLEMA: Estávamos arrancando os pontos acidentalmente!
+      // AQUI ESTAVA O PROBLEMA: Estávamos arrancando os pontos acidentalmente!
       // Agora ele apenas converte a vírgula para ponto e manda pro Python de forma segura.
       const valorCorrigido = parseFloat(payload.amount.toString().replace(",", "."));
       return await api.post(`/patients/${id}/financial/add`, { ...payload, amount: valorCorrigido });
@@ -472,26 +474,26 @@ export default function PatientDetail() {
   };
   
   const getFileIcon = (fileType) => { 
-    if (!fileType) return <File size={24} className="text-stone-500" />; 
-    if (fileType.includes('image')) return <ImageIcon size={24} className="text-blue-500" />; 
-    if (fileType.includes('video')) return <Video size={24} className="text-purple-500" />; 
+    if (!fileType) return <File size={24} className="text-ink-soft" />; 
+    if (fileType.includes('image')) return <ImageIcon size={24} className="text-pine" />; 
+    if (fileType.includes('video')) return <Video size={24} className="text-sky-600" />; 
     if (fileType.includes('audio')) return <Music size={24} className="text-amber-500" />; 
     if (fileType.includes('pdf')) return <FileText size={24} className="text-rose-500" />; 
-    return <File size={24} className="text-stone-500" />; 
+    return <File size={24} className="text-ink-soft" />; 
   };
   
   const renderPreviewContent = (file) => { 
-    if (!file || !file.file_url) return <p className="text-stone-500 italic">Arquivo não disponível.</p>; 
+    if (!file || !file.file_url) return <p className="text-ink-soft italic">Arquivo não disponível.</p>; 
     const realUrl = getFileUrl(file.file_url); 
-    if (file.type.includes('image')) return <img src={realUrl} alt={file.name} className="max-w-full max-h-[70vh] object-contain rounded-lg shadow-sm" />; 
-    if (file.type.includes('video')) return <video src={realUrl} controls className="max-w-full max-h-[70vh] rounded-lg shadow-sm" />; 
+    if (file.type.includes('image')) return <img src={realUrl} alt={file.name} className="max-w-full max-h-[70vh] object-contain rounded-lg" />; 
+    if (file.type.includes('video')) return <video src={realUrl} controls className="max-w-full max-h-[70vh] rounded-lg" />; 
     if (file.type.includes('audio')) return <audio src={realUrl} controls className="w-full max-w-md" />; 
-    if (file.type.includes('pdf')) return <iframe src={realUrl} className="w-full h-[70vh] rounded-lg shadow-sm border border-stone-200" title="PDF Preview" />; 
+    if (file.type.includes('pdf')) return <iframe src={realUrl} className="w-full h-[70vh] rounded-lg border border-line" title="PDF Preview" />; 
     return ( 
-      <div className="text-center p-8 text-stone-500"> 
+      <div className="text-center p-8 text-ink-soft"> 
         <File size={48} className="mx-auto mb-4 opacity-50" /> 
-        <p className="font-bold">Pré-visualização indisponível no navegador.</p> 
-        <Button onClick={() => handleDownloadAttachment(file)} className="mt-4 bg-[#D46F54] hover:bg-[#B75C46] text-white">Baixar Arquivo</Button> 
+        <p className="font-semibold">Pré-visualização indisponível no navegador.</p> 
+        <Button onClick={() => handleDownloadAttachment(file)} className="mt-4 bg-pine hover:bg-pine-dark text-white">Baixar Arquivo</Button> 
       </div> 
     ); 
   };
@@ -647,10 +649,10 @@ export default function PatientDetail() {
         baseCientifica = `Técnica focada no condicionamento e adequação do fechamento glótico, visando a ampliação do espaço de ressonância e diminuição de esforço global.\nFonte: Consenso em Terapia de Voz - Tratado de Fonoaudiologia (SBFa).\nLink: https://sbfa.org.br/`;
       }
 
-      const instrucoesGeradas = `🎯 OBJETIVO DO EXERCÍCIO: ${activityForm.title}\n\n📝 COMO EXECUTAR (Passo a Passo detalhado):\n${passoAPasso}\n\n⚠️ ATENÇÃO EXCLUSIVA PARA O SEU CASO:\nComo o seu relato principal no início foi "${queixaPaciente}", a regra de ouro é: leveza e zero esforço. O exercício deve parecer uma "massagem" nas cordas vocais. Se você sentir a garganta raspando, doendo, ou se a voz falhar e ficar mais rouca durante a execução, PARE imediatamente.\n\n📚 BASE CIENTÍFICA (Registro Clínico):\n${baseCientifica}`;
+      const instrucoesGeradas = `OBJETIVO DO EXERCÍCIO: ${activityForm.title}\n\nCOMO EXECUTAR (Passo a Passo detalhado):\n${passoAPasso}\n\nATENÇÃO EXCLUSIVA PARA O SEU CASO:\nComo o seu relato principal no início foi "${queixaPaciente}", a regra de ouro é: leveza e zero esforço. O exercício deve parecer uma "massagem" nas cordas vocais. Se você sentir a garganta raspando, doendo, ou se a voz falhar e ficar mais rouca durante a execução, PARE imediatamente.\n\nBASE CIENTÍFICA (Registro Clínico):\n${baseCientifica}`;
       
       setActivityForm(prev => ({ ...prev, description: instrucoesGeradas }));
-      toast.success("O Copiloto gerou instruções detalhadas baseadas no tipo de exercício!");
+      toast.success("Instruções geradas a partir do tipo de exercício.");
     } catch (error) { toast.error("Erro ao conectar com a IA."); } finally { setIsGeneratingAi(false); }
   };
 
@@ -692,98 +694,102 @@ export default function PatientDetail() {
     setMsgOpen(false);
   };
 
-  if (!p) return <div className="flex items-center justify-center h-screen text-stone-500 animate-pulse font-medium">Carregando prontuário...</div>;
+  if (!p) return <div className="flex items-center justify-center h-screen text-ink-soft animate-pulse font-medium">Carregando prontuário...</div>;
   const displayAge = calculateAge(p.birth_date) ?? p.age ?? null;
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in">
+    <div className="page-shell space-y-4 sm:space-y-5 animate-in fade-in">
       
       {/* Botão Voltar */}
-      <Link to="/patients" className="flex items-center gap-2 text-stone-500 hover:text-[#B75C46] font-semibold transition-colors w-fit">
+      <Link to="/patients" className="inline-flex min-h-[44px] items-center gap-2 text-ink-soft hover:text-pine-dark font-semibold transition-colors w-fit">
         <ArrowLeft size={20} /> Voltar para lista
       </Link>
 
-      {/* CABEÇALHO DO PERFIL */}
-      <div className="bg-white rounded-3xl p-6 border border-stone-200 shadow-sm flex flex-col md:flex-row gap-6 items-center md:items-start">
+      {/* CABEÇALHO DO PACIENTE (compacto: 1 ação primária + menu) */}
+      <div className="card-clinical p-4 sm:p-5 flex items-start gap-4">
         <div className="relative shrink-0">
           {p.photo_url ? (
-            <img src={p.photo_url} alt={p.name} className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md" />
+            <img src={p.photo_url} alt={p.name} className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border border-line" />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-[#F3E7E4] text-[#B75C46] flex items-center justify-center font-bold text-3xl border-4 border-white shadow-md font-heading">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-mist text-pine-dark flex items-center justify-center font-semibold text-2xl border border-line font-heading" aria-hidden="true">
               {p.name?.[0]?.toUpperCase()}
             </div>
           )}
-          <span className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white ${p.status === 'active' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+          <span className={`absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${p.status === 'active' ? 'bg-pine' : 'bg-rose-500'}`} title={p.status === 'active' ? 'Paciente ativo' : 'Paciente inativo'} />
         </div>
 
-        <div className="flex-1 text-center md:text-left space-y-2 w-full">
-          <h1 className="text-2xl sm:text-3xl font-bold text-stone-800 tracking-tight font-heading truncate">{p.name}</h1>
-          <div className="text-sm text-stone-500 flex flex-wrap items-center justify-center md:justify-start gap-3">
-            {p.otorrhoea_diagnosis && <span className="px-3 py-1 rounded-full bg-[#F3E7E4] text-[#B75C46] text-xs font-bold">{p.otorrhoea_diagnosis}</span>}
-            <span className="flex items-center gap-1 font-medium"><User size={16}/> {displayAge !== null ? `${displayAge} anos` : 'Idade N/I'}</span>
-            <span className="flex items-center gap-1 font-medium"><Phone size={16}/> {p.phone || 'Sem telefone'}</span>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-ink tracking-tight font-heading truncate">{p.name}</h1>
+          <div className="text-sm text-ink-soft flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+            {p.otorrhoea_diagnosis && <span className="px-2.5 py-0.5 rounded-full bg-mist text-pine-dark text-xs font-semibold">{p.otorrhoea_diagnosis}</span>}
+            <span className="flex items-center gap-1 font-medium"><User size={15} aria-hidden="true" /> {displayAge !== null ? `${displayAge} anos` : 'Idade não informada'}</span>
+            <span className="flex items-center gap-1 font-medium"><Phone size={15} aria-hidden="true" /> {p.phone || 'Sem telefone'}</span>
+            <span className="font-medium">{p.status === 'active' ? 'Ativo' : 'Inativo'}</span>
           </div>
-
+          {p.goals && (
+            <p className="text-sm text-ink mt-2 line-clamp-2">
+              <span className="font-semibold text-pine-dark">Metas atuais: </span>{p.goals}
+            </p>
+          )}
           {inviteLink && (
-            <div className="mt-3 bg-[#F3E7E4]/40 border border-[#D46F54]/30 rounded-lg p-3 text-xs text-stone-700 inline-block w-full max-w-md text-left">
-              <span className="font-bold">Link de Convite:</span> <code className="text-[#B75C46] select-all break-all">{inviteLink}</code>
+            <div className="mt-3 bg-mist border border-sage rounded-lg p-3 text-sm text-ink w-full max-w-md">
+              <span className="font-semibold">Link de convite:</span> <code className="text-pine-dark select-all break-all">{inviteLink}</code>
             </div>
           )}
-          
-          <div className="mt-3 bg-amber-50/50 border border-amber-200/60 rounded-xl p-3 inline-block w-full max-w-2xl text-left">
-            <h4 className="text-[11px] font-bold uppercase tracking-widest text-amber-700 mb-1 flex items-center gap-1">
-              <Target size={14} /> Metas Terapêuticas Atuais
-            </h4>
-            <p className="text-xs text-stone-700 font-medium leading-relaxed">{p.goals || "Nenhuma meta definida. Adicione na aba de Visão Geral."}</p>
-          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 w-full md:w-auto mt-4 md:mt-0">
-          {/* O componente do Modal (fica invisível até o estado isPixModalOpen mudar) */}
-          <PixBillingModal 
-            isOpen={isPixModalOpen} 
-            onOpenChange={setIsPixModalOpen} 
-            patientId={id} 
-            patientName={p.name} 
-            patientPhone={p.phone} 
+        <div className="flex items-center gap-2 shrink-0">
+          <PixBillingModal
+            isOpen={isPixModalOpen}
+            onOpenChange={setIsPixModalOpen}
+            patientId={id}
+            patientName={p.name}
+            patientPhone={p.phone}
           />
-          
-          <Button 
-            onClick={() => setIsPixModalOpen(true)}
-            className="w-full justify-start bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
-          >
-            <CircleDollarSign size={16} className="mr-2" /> Cobrar via Pix
-          </Button>
-
-          <Link to={`/voice-lab?patient_id=${id}`} className="w-full">
-            <Button variant="outline" className="w-full justify-start border-stone-300">
-              <Activity size={16} className="mr-2 text-[#D46F54]" /> Análise Vocal (Gravar)
+          <Link to={`/voice-lab?patient_id=${id}`} className="hidden sm:inline-flex">
+            <Button className="min-h-[44px] bg-pine hover:bg-pine-dark text-white font-semibold">
+              <Activity size={16} className="mr-2" aria-hidden="true" /> Análise vocal
             </Button>
           </Link>
-          <Button variant="outline" onClick={createInvite} className="w-full justify-start border-stone-300">
-            <LinkIcon size={16} className="mr-2 text-[#D46F54]" /> Convidar Paciente
-          </Button>
-          <Button onClick={() => setMsgOpen(true)} className="w-full justify-start bg-[#D46F54] hover:bg-[#B75C46] text-white">
-            <MessageSquare size={16} className="mr-2" /> Rascunhar Mensagem
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" aria-label="Mais ações do paciente" className="min-h-[44px] min-w-[44px] border-line px-2">
+                <MoreHorizontal size={20} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem asChild className="min-h-[44px] sm:hidden">
+                <Link to={`/voice-lab?patient_id=${id}`}><Activity size={16} className="mr-2" aria-hidden="true" /> Análise vocal (gravar)</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setIsPixModalOpen(true)} className="min-h-[44px]">
+                <CircleDollarSign size={16} className="mr-2" aria-hidden="true" /> Cobrar via Pix
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={createInvite} className="min-h-[44px]">
+                <LinkIcon size={16} className="mr-2" aria-hidden="true" /> Convidar paciente (portal)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setMsgOpen(true)} className="min-h-[44px]">
+                <MessageSquare size={16} className="mr-2" aria-hidden="true" /> Rascunhar mensagem
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       {/* MENU DE NAVEGAÇÃO DE ABAS */}
-      <div className="flex overflow-x-auto border-b border-stone-200 custom-scrollbar pb-px">
+      <div role="tablist" aria-label="Seções do prontuário" className="flex overflow-x-auto border-b border-line pb-px [scrollbar-width:thin]">
         {[
           { id: "overview", label: "Visão Geral", icon: FileText },
           { id: "voicelab", label: "Análise Vocal (Lab)", icon: AudioLines },
           { id: "soap", label: "Evoluções (SOAP)", icon: FileClock },
           { id: "clinical", label: "Plano, Anamnese e Consentimentos", icon: ClipboardList },
           { id: "activities", label: "Atividades/Desafios", icon: Award },
-          { id: "financial", label: "Financeiro & Pacotes", icon: Wallet },
+          { id: "financial", label: "Faturamento & Pacotes", icon: Wallet },
           { id: "exams", label: "Exames/Anexos", icon: Paperclip },
           { id: "reports", label: "Relatórios", icon: LayoutTemplate },
-          { id: "intelligence", label: "Inteligência & Fiscal", icon: BrainCircuit, isRestricted: true },
+          { id: "intelligence", label: "Fiscal e resumo clínico", icon: Receipt, isRestricted: true },
           { id: "private", label: "Notas Privadas", icon: Lock, isPrivate: true },
         ].map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 sm:px-5 py-3 font-semibold text-sm transition-all border-b-2 whitespace-nowrap ${activeTab === tab.id ? tab.isPrivate ? "border-rose-500 text-rose-600 bg-rose-50/50" : tab.isRestricted ? "border-indigo-500 text-indigo-600 bg-indigo-50/50" : "border-[#D46F54] text-[#D46F54] bg-[#F3E7E4]/30" : "border-transparent text-stone-500 hover:text-stone-700 hover:bg-stone-50"}`}>
+          <button type="button" role="tab" aria-selected={activeTab === tab.id} key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex min-h-[44px] shrink-0 items-center gap-2 px-3 sm:px-4 py-3 font-semibold text-sm transition-colors border-b-2 whitespace-nowrap ${activeTab === tab.id ? tab.isPrivate ? "border-rose-500 text-rose-600 bg-rose-50/50" : tab.isRestricted ? "border-pine text-pine bg-mist/50" : "border-pine text-pine bg-mist/30" : "border-transparent text-ink-soft hover:text-ink hover:bg-mist"}`}>
             <tab.icon size={16} /> {tab.label} {(tab.isPrivate || tab.isRestricted) && <Lock size={12} className="ml-1 opacity-50" />}
           </button>
         ))}
@@ -806,19 +812,19 @@ export default function PatientDetail() {
           <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="bg-emerald-50 rounded-3xl p-6 border border-emerald-100 flex flex-col justify-center">
-                <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-widest mb-1 flex items-center gap-2">
-                  <DollarSign size={14}/> Lifetime Value (LTV)
+              <div className="bg-emerald-50 rounded-2xl p-6 border border-emerald-100 flex flex-col justify-center">
+                <div className="text-xs font-medium text-emerald-600 uppercase tracking-wide mb-1 flex items-center gap-2">
+                  <DollarSign size={14} aria-hidden="true" /> Total já pago
                 </div>
-                <div className="font-heading text-3xl sm:text-4xl font-bold text-emerald-800">
+                <div className="font-heading text-3xl sm:text-4xl font-semibold text-emerald-800">
                   R$ {financialData?.ltv?.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) || "0,00"}
                 </div>
-                <p className="text-xs text-emerald-700/80 mt-2 font-medium">Soma de todos os pacotes e sessões já pagos por este paciente.</p>
+                <p className="text-xs text-emerald-700/80 mt-2 font-medium">Soma de pacotes e sessões pagos por este paciente.</p>
               </div>
               
-              <div className="bg-white rounded-3xl p-6 border border-stone-200 shadow-sm">
-                <h3 className="text-sm font-bold text-stone-800 mb-4 flex items-center gap-2">
-                  <Plus size={16} className="text-[#D46F54]" /> Lançar Nova Venda
+              <div className="bg-white rounded-2xl p-6 border border-line">
+                <h3 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+                  <Plus size={16} className="text-pine" /> Lançar Nova Venda
                 </h3>
                 <form onSubmit={(e) => {
                   e.preventDefault();
@@ -833,18 +839,18 @@ export default function PatientDetail() {
                   });
                 }} className="space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-stone-500 mb-1 block">Referência (Ex: Pacote 10 Sessões, Avulsa)</label>
-                    <Input placeholder="Título da cobrança" value={financeForm.title} onChange={e => setFinanceForm({...financeForm, title: e.target.value})} className="h-10 bg-stone-50"/>
+                    <label className="text-xs font-semibold text-ink-soft mb-1 block">Referência (Ex: Pacote 10 Sessões, Avulsa)</label>
+                    <Input placeholder="Título da cobrança" value={financeForm.title} onChange={e => setFinanceForm({...financeForm, title: e.target.value})} className="h-10 bg-mist"/>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-stone-500 mb-1 block">Valor (R$)</label>
-                      <Input type="number" placeholder="Ex: 1500.00" value={financeForm.amount} onChange={e => setFinanceForm({...financeForm, amount: e.target.value})} className="h-10 bg-stone-50"/>
+                      <label className="text-xs font-semibold text-ink-soft mb-1 block">Valor (R$)</label>
+                      <Input type="number" placeholder="Ex: 1500.00" value={financeForm.amount} onChange={e => setFinanceForm({...financeForm, amount: e.target.value})} className="h-10 bg-mist"/>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-stone-500 mb-1 block">Status</label>
+                      <label className="text-xs font-semibold text-ink-soft mb-1 block">Status</label>
                       <Select value={financeForm.status} onValueChange={(val) => setFinanceForm({...financeForm, status: val})}>
-                        <SelectTrigger className="w-full bg-stone-50 h-10 border-stone-200"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="w-full bg-mist h-10 border-line"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="pago">Pago</SelectItem>
                           <SelectItem value="pendente">Pendente</SelectItem>
@@ -852,33 +858,33 @@ export default function PatientDetail() {
                       </Select>
                     </div>
                   </div>
-                  <Button type="submit" disabled={addFinanceRecordMutation.isPending} className="w-full bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold h-10">
+                  <Button type="submit" disabled={addFinanceRecordMutation.isPending} className="w-full bg-pine hover:bg-pine-dark text-white font-semibold h-10">
                     {addFinanceRecordMutation.isPending ? "Lançando..." : "Registrar Venda"}
                   </Button>
                 </form>
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl p-6 border border-stone-200 shadow-sm flex flex-col min-h-[300px]">
-              <h3 className="text-sm font-bold text-stone-800 mb-4 flex items-center gap-2">
-                <Receipt size={16} className="text-stone-400" /> Extrato Financeiro
+            <div className="bg-white rounded-2xl p-6 border border-line flex flex-col min-h-[300px]">
+              <h3 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+                <Receipt size={16} className="text-ink-soft" /> Extrato Financeiro
               </h3>
               
               {!financialData || !financialData.history || financialData.history.length === 0 ? (
-                <div className="text-center py-12 text-stone-400 italic bg-stone-50 rounded-xl border border-dashed border-stone-200 mt-auto mb-auto">
+                <div className="text-center py-12 text-ink-soft italic bg-mist rounded-xl border border-dashed border-line mt-auto mb-auto">
                   Nenhum registro financeiro encontrado.
                 </div>
               ) : (
                 <div className="space-y-3">
                   {financialData.history.map((record) => (
-                    <div key={record.id} className="flex justify-between items-center bg-stone-50 p-4 rounded-2xl border border-stone-100 hover:border-stone-200 transition-colors">
+                    <div key={record.id} className="flex justify-between items-center bg-mist p-4 rounded-2xl border border-line hover:border-line transition-colors">
                       <div>
-                        <h4 className="font-bold text-stone-800 text-sm">{record.title}</h4>
-                        <p className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">{record.date}</p>
+                        <h4 className="font-semibold text-ink text-sm">{record.title}</h4>
+                        <p className="text-xs text-ink-soft font-medium uppercase tracking-wide">{record.date}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-stone-800 text-lg">R$ {record.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                        <span className={`inline-block px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest rounded-md mt-1 ${record.status === 'pago' || record.status === 'concluido' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        <p className="font-semibold text-ink text-lg">R$ {record.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                        <span className={`inline-block px-2 py-0.5 text-xs font-medium uppercase tracking-wide rounded-md mt-1 ${record.status === 'pago' || record.status === 'concluido' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
                           {record.status}
                         </span>
                       </div>
@@ -897,46 +903,31 @@ export default function PatientDetail() {
         {activeTab === "intelligence" && (
           <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
             
-            <div className="bg-indigo-50 rounded-2xl p-5 border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-sm">
-              <div className="p-3 bg-indigo-100 rounded-xl text-indigo-600 shrink-0">
+            <div className="bg-mist rounded-2xl p-5 border border-sage flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="p-3 bg-mist rounded-xl text-pine shrink-0">
                 <ShieldAlert size={28} />
               </div>
               <div>
-                <h3 className="text-indigo-900 font-bold text-lg">Zona de Alta Restrição (LGPD)</h3>
-                <p className="text-sm text-indigo-700/80 mt-1 leading-relaxed">
-                  Os dados financeiros e o cruzamento analítico de evoluções médicas são processados em contêineres criptografados. Todo acesso ao Recibo IRPF gera um log de auditoria automático no servidor.
+                <h3 className="text-ink font-semibold text-lg">Dados restritos (LGPD)</h3>
+                <p className="text-sm text-pine-dark/80 mt-1 leading-relaxed">
+                  Esta seção reúne recibo para IRPF e resumo das evoluções. A emissão do recibo IRPF gera registro de auditoria.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-6">
-                <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-sm h-full">
+                <div className="bg-white border border-line rounded-2xl p-6 h-full">
                   <div className="flex items-center justify-between mb-5">
-                    <h3 className="font-bold text-stone-800 flex items-center gap-2">
-                      <DollarSign className="text-emerald-500" size={20} /> Histórico Financeiro
+                    <h3 className="font-semibold text-ink flex items-center gap-2">
+                      <Receipt className="text-pine" size={20} aria-hidden="true" /> Recibo para IRPF
                     </h3>
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
-                      <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mb-1">Lifetime Value (LTV)</div>
-                      <div className="font-heading text-2xl font-bold text-emerald-800">R$ {financialData?.ltv?.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) || "0,00"}</div>
-                    </div>
-                    <div className="bg-stone-50 border border-stone-100 rounded-2xl p-4">
-                      <div className="text-[10px] font-bold text-stone-500 uppercase tracking-widest mb-1">Status Atual</div>
-                      <div className="font-heading text-lg font-bold text-stone-700 mt-1 flex items-center gap-1.5">
-                        <CheckCircle2 size={16} className="text-emerald-500"/> {financialData?.status || "Adimplente"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-5 border-t border-stone-100 mt-auto">
-                    <h4 className="text-xs font-bold text-stone-800 mb-3 flex items-center gap-2">
-                      <Receipt size={16} className="text-stone-400" /> Declaração Fiscal (IRPF)
-                    </h4>
-                    <p className="text-xs text-stone-500 mb-4">Gere o PDF compilado dos valores pagos no ano para declaração da Receita Federal.</p>
-                    <Button onClick={() => setIsIrpfModalOpen(true)} className="w-full bg-stone-900 hover:bg-black text-white font-bold h-11 rounded-xl shadow-sm transition-transform hover:scale-[1.01]">
+                  <div className="pt-5 border-t border-line mt-auto">
+                    <h4 className="text-sm font-semibold text-ink mb-3">Declaração fiscal (IRPF)</h4>
+                    <p className="text-xs text-ink-soft mb-4">Gere o PDF compilado dos valores pagos no ano para declaração da Receita Federal.</p>
+                    <Button onClick={() => setIsIrpfModalOpen(true)} className="w-full min-h-[44px] bg-pine hover:bg-pine-dark text-white font-semibold rounded-xl">
                       Emitir Recibo IRPF
                     </Button>
                   </div>
@@ -944,50 +935,50 @@ export default function PatientDetail() {
               </div>
 
               <div className="space-y-6">
-                <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-sm h-full flex flex-col">
+                <div className="bg-white border border-line rounded-2xl p-6 h-full flex flex-col">
                   <div className="flex items-center justify-between mb-5">
-                    <h3 className="font-bold text-stone-800 flex items-center gap-2">
-                      <TrendingUp className="text-indigo-500" size={20} /> Analytics Clínico (IA)
+                    <h3 className="font-semibold text-ink flex items-center gap-2">
+                      <TrendingUp className="text-pine" size={20} aria-hidden="true" /> Resumo das evoluções com IA
                     </h3>
                   </div>
 
-                  <div className="flex-1 bg-stone-50 rounded-2xl border border-stone-100 p-5 relative overflow-hidden group mb-6 min-h-[200px]">
+                  <div className="flex-1 bg-mist rounded-2xl border border-line p-5 relative overflow-hidden group mb-6 min-h-[200px]">
                     {!aiClinicalProgress && !runAnalyticsMutation.isPending && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-stone-50/80 backdrop-blur-sm z-10">
-                        <BrainCircuit size={40} className="text-stone-300 mb-3" />
-                        <p className="text-sm font-bold text-stone-500 mb-4 text-center px-4">A IA fará a leitura cruzada de todas as evoluções SOAP para traçar o progresso.</p>
-                        <Button onClick={() => runAnalyticsMutation.mutate()} className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm font-bold rounded-xl">
-                          Processar Histórico
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-mist/80 z-10">
+                        <FileClock size={36} className="text-ink-soft mb-3" aria-hidden="true" />
+                        <p className="text-sm font-semibold text-ink-soft mb-4 text-center px-4">A IA lê as evoluções SOAP registradas e resume o progresso. Revise antes de usar.</p>
+                        <Button onClick={() => runAnalyticsMutation.mutate()} className="bg-pine hover:bg-pine-dark text-white font-semibold rounded-xl">
+                          Gerar resumo
                         </Button>
                       </div>
                     )}
                     
                     {runAnalyticsMutation.isPending && (
                       <div className="flex flex-col items-center justify-center h-full py-8">
-                        <Activity size={32} className="text-indigo-500 animate-spin mb-3" />
-                        <p className="text-xs font-bold text-indigo-700 uppercase tracking-widest animate-pulse">Auditando Evoluções...</p>
+                        <Activity size={32} className="text-pine animate-spin mb-3" />
+                        <p className="text-xs font-medium text-pine-dark uppercase tracking-wide animate-pulse">Lendo evoluções…</p>
                       </div>
                     )}
 
                     {aiClinicalProgress && !runAnalyticsMutation.isPending && (
                       <div className="animate-in fade-in h-full flex flex-col">
-                        <div className="flex items-center gap-2 text-indigo-700 mb-3 border-b border-indigo-100 pb-3">
-                          <Sparkles size={16} /> <h4 className="font-bold text-sm">Resumo Sistêmico do Paciente</h4>
+                        <div className="flex items-center gap-2 text-pine-dark mb-3 border-b border-mist pb-3">
+                          <FileText size={16} aria-hidden="true" /> <h4 className="font-semibold text-sm">Resumo gerado — conferir no prontuário</h4>
                         </div>
-                        <p className="text-sm text-stone-700 leading-relaxed font-medium whitespace-pre-wrap">
+                        <p className="text-sm text-ink leading-relaxed font-medium whitespace-pre-wrap">
                           {aiClinicalProgress}
                         </p>
                       </div>
                     )}
                   </div>
 
-                  <div className="pt-5 border-t border-stone-100 mt-auto">
-                    <h4 className="text-xs font-bold text-stone-800 mb-3 flex items-center gap-2">
-                      <FileClock size={16} className="text-stone-400" /> Compilado de Prontuário
+                  <div className="pt-5 border-t border-line mt-auto">
+                    <h4 className="text-xs font-semibold text-ink mb-3 flex items-center gap-2">
+                      <FileClock size={16} className="text-ink-soft" /> Compilado das evoluções (SOAP)
                     </h4>
-                    <p className="text-xs text-stone-500 mb-4">Gere um PDF formal unindo todas as evoluções SOAP (Útil para médicos encaminhadores e escolas).</p>
-                    <Button onClick={() => compileSoapMutation.mutate()} disabled={compileSoapMutation.isPending || records.length === 0} variant="outline" className="w-full border-stone-300 text-stone-700 hover:bg-stone-50 font-bold h-11 rounded-xl shadow-sm">
-                      {compileSoapMutation.isPending ? <Activity size={16} className="mr-2 animate-spin text-stone-400" /> : <Download size={16} className="mr-2 text-stone-400" />}
+                    <p className="text-xs text-ink-soft mb-4">PDF com as evoluções SOAP, para encaminhamento. Relatórios editáveis ficam na aba Relatórios.</p>
+                    <Button onClick={() => compileSoapMutation.mutate()} disabled={compileSoapMutation.isPending || records.length === 0} variant="outline" className="w-full border-line text-ink hover:bg-mist font-semibold h-11 rounded-xl">
+                      {compileSoapMutation.isPending ? <Activity size={16} className="mr-2 animate-spin text-ink-soft" /> : <Download size={16} className="mr-2 text-ink-soft" />}
                       Baixar Compilado Clínico
                     </Button>
                   </div>
@@ -1004,55 +995,55 @@ export default function PatientDetail() {
         {activeTab === "overview" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
-                <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Informações de Contato</h3>
-                <div className="space-y-3 text-sm text-stone-700">
-                  <p><span className="font-bold">E-mail:</span> {p.email || "Não informado"}</p>
-                  <p><span className="font-bold">Endereço:</span> {p.address || "Não informado"}</p>
-                  <p><span className="font-bold">Responsável:</span> {p.responsible?.name
+              <div className="bg-white border border-line rounded-2xl p-6">
+                <h3 className="text-xs uppercase tracking-wide text-ink-soft font-medium mb-4">Informações de Contato</h3>
+                <div className="space-y-3 text-sm text-ink">
+                  <p><span className="font-semibold">E-mail:</span> {p.email || "Não informado"}</p>
+                  <p><span className="font-semibold">Endereço:</span> {p.address || "Não informado"}</p>
+                  <p><span className="font-semibold">Responsável:</span> {p.responsible?.name
                     ? `${p.responsible.name}${p.responsible.relationship ? ` (${p.responsible.relationship})` : ""}${p.responsible.cpf ? ` — CPF ${p.responsible.cpf}` : ""}`
                     : "Não informado"}</p>
                 </div>
               </div>
-              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
-                <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Dados Pessoais</h3>
-                <div className="space-y-3 text-sm text-stone-700">
-                  <p><span className="font-bold">Nascimento:</span> {p.birth_date ? p.birth_date.split("-").reverse().join("/") : "Não informado"}</p>
-                  <p><span className="font-bold">RG/CPF:</span> {p.rg_cpf || "Não informado"}</p>
-                  <p><span className="font-bold">Sexo biológico:</span> {p.biological_sex || "Não informado"}</p>
-                  <p><span className="font-bold">Identidade de gênero:</span> {p.gender_identity || "Não informado"}</p>
+              <div className="bg-white border border-line rounded-2xl p-6">
+                <h3 className="text-xs uppercase tracking-wide text-ink-soft font-medium mb-4">Dados Pessoais</h3>
+                <div className="space-y-3 text-sm text-ink">
+                  <p><span className="font-semibold">Nascimento:</span> {p.birth_date ? p.birth_date.split("-").reverse().join("/") : "Não informado"}</p>
+                  <p><span className="font-semibold">RG/CPF:</span> {p.rg_cpf || "Não informado"}</p>
+                  <p><span className="font-semibold">Sexo biológico:</span> {p.biological_sex || "Não informado"}</p>
+                  <p><span className="font-semibold">Identidade de gênero:</span> {p.gender_identity || "Não informado"}</p>
                 </div>
               </div>
-              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm flex flex-col md:col-span-2">
-                <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Queixa e Contexto</h3>
-                <p className="text-sm text-stone-700 italic">"{p.chief_complaint || "Nenhuma queixa registrada."}"</p>
-                <div className="mt-4 pt-4 border-t border-stone-100 space-y-2 text-sm text-stone-700">
-                  <p><span className="font-bold">Profissão / demanda vocal:</span> {p.profession_vocal_demand || "Não informado"}</p>
-                  <p><span className="font-bold">Interesses:</span> {p.interests || "Não informado"}</p>
+              <div className="bg-white border border-line rounded-2xl p-6 flex flex-col md:col-span-2">
+                <h3 className="text-xs uppercase tracking-wide text-ink-soft font-medium mb-4">Queixa e Contexto</h3>
+                <p className="text-sm text-ink italic">"{p.chief_complaint || "Nenhuma queixa registrada."}"</p>
+                <div className="mt-4 pt-4 border-t border-line space-y-2 text-sm text-ink">
+                  <p><span className="font-semibold">Profissão / demanda vocal:</span> {p.profession_vocal_demand || "Não informado"}</p>
+                  <p><span className="font-semibold">Interesses:</span> {p.interests || "Não informado"}</p>
                 </div>
               </div>
             </div>
 
             {/* O CARD DE DIÁRIOS REAIS DO PWA AQUI */}
             {diariesHistory.length > 0 && (
-              <div className="bg-gradient-to-r from-rose-50 to-white border border-rose-200 rounded-2xl p-6 shadow-sm">
+              <div className="card-clinical p-5 sm:p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xs uppercase tracking-widest text-rose-700 font-bold flex items-center gap-2">
-                    <Smartphone size={16}/> Monitoramento App Paciente (Diários)
+                  <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                    <Smartphone size={16} className="text-pine" aria-hidden="true" /> Diários respondidos no portal
                   </h3>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {diariesHistory.slice(0, 3).map(diary => {
                     const avgScore = diary.answers ? (Object.values(diary.answers).reduce((a,b)=>Number(a)+Number(b),0) / Object.keys(diary.answers).length).toFixed(1) : "-";
                     return (
-                      <div key={diary.id} className="bg-white border border-rose-100 rounded-xl p-4 shadow-sm flex flex-col justify-between hover:border-rose-300 transition-colors">
+                      <div key={diary.id} className="bg-white border border-line rounded-xl p-4 flex flex-col justify-between hover:border-pine transition-colors">
                         <div>
-                          <p className="text-[10px] text-stone-400 font-bold uppercase mb-1">{new Date(diary.timestamp).toLocaleDateString('pt-BR')} às {new Date(diary.timestamp).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})}</p>
-                          <h4 className="font-bold text-stone-800 text-sm mb-2 leading-tight">{diary.diary_title}</h4>
+                          <p className="text-xs text-ink-soft font-medium uppercase mb-1">{new Date(diary.timestamp).toLocaleDateString('pt-BR')} às {new Date(diary.timestamp).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'})}</p>
+                          <h4 className="font-semibold text-ink text-sm mb-2 leading-tight">{diary.diary_title}</h4>
                         </div>
-                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-stone-50">
-                          <span className="text-xs text-stone-500 font-medium">Média Reportada:</span>
-                          <span className={`text-xs font-bold px-2 py-1 rounded ${avgScore > 6 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{avgScore} / 10</span>
+                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-line">
+                          <span className="text-xs text-ink-soft font-medium">Média reportada:</span>
+                          <span className={`text-xs font-semibold px-2 py-1 rounded ${avgScore > 6 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{avgScore} / 10</span>
                         </div>
                       </div>
                     )
@@ -1061,75 +1052,75 @@ export default function PatientDetail() {
               </div>
             )}
 
-            <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
+            <div className="bg-white border border-line rounded-2xl p-6">
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-6">
-                <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold flex items-center gap-2">
-                  <BrainCircuit size={16} className="text-indigo-500"/> Protocolos Inteligentes e Domínios
+                <h3 className="text-xs uppercase tracking-wide text-ink-soft font-medium flex items-center gap-2">
+                  <ClipboardList size={16} className="text-pine" aria-hidden="true" /> Protocolos e domínios
                 </h3>
-                <p className="text-xs text-stone-500">A IA cruza as respostas e salva no banco de dados.</p>
+                <p className="text-sm text-ink-soft">Respostas, escores e domínios salvos no prontuário.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
                   { key: 'qvv', title: 'QVV', desc: 'Protocolo de Qualidade de Vida em Voz', icon: FileText, color: 'text-rose-600', bg: 'bg-rose-100' },
-                  { key: 'capeV', title: 'CAPE-V', desc: 'Avaliação Perceptivo-Auditiva da Voz (Clínica)', icon: Activity, color: 'text-blue-600', bg: 'bg-blue-100' },
+                  { key: 'capeV', title: 'CAPE-V', desc: 'Avaliação Perceptivo-Auditiva da Voz (Clínica)', icon: Activity, color: 'text-pine-dark', bg: 'bg-mist' },
                   { key: 'idv10', title: 'IDV-10', desc: 'Índice de Desvantagem Vocal Reduzido', icon: ClipboardEdit, color: 'text-amber-600', bg: 'bg-amber-100' },
-                  { key: 'esv', title: 'ESV', desc: 'Escala de Sintomas Vocais', icon: ClipboardList, color: 'text-indigo-600', bg: 'bg-indigo-100' }
+                  { key: 'esv', title: 'ESV', desc: 'Escala de Sintomas Vocais', icon: ClipboardList, color: 'text-pine', bg: 'bg-mist' }
                 ].map((proto) => {
                   const isFilled = protocolsState[proto.key];
                   
                   return (
-                    <div key={proto.key} className={`border rounded-xl p-5 hover:shadow-md transition-all group flex flex-col h-full ${isFilled ? 'border-emerald-200 bg-emerald-50/20' : 'border-stone-200 bg-stone-50/50 hover:border-[#D46F54] hover:bg-white'}`}>
+                    <div key={proto.key} className={`border rounded-xl p-5 transition-all group flex flex-col h-full ${isFilled ? 'border-emerald-200 bg-emerald-50/20' : 'border-line bg-mist/50 hover:border-pine hover:bg-white'}`}>
                       <div className="flex justify-between items-start mb-3">
-                        <div className={`p-2 rounded-lg group-hover:scale-110 transition-transform ${isFilled ? 'bg-emerald-100 text-emerald-600' : `${proto.bg} ${proto.color}`}`}>
+                        <div className={`p-2 rounded-lg ${isFilled ? 'bg-emerald-100 text-emerald-600' : `${proto.bg} ${proto.color}`}`}>
                           <proto.icon size={20} />
                         </div>
                         {isFilled ? (
-                           <span className="px-2 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-md uppercase">Concluído</span>
+                           <span className="px-2 py-1 bg-emerald-100 text-emerald-700 text-xs font-medium rounded-md uppercase">Concluído</span>
                         ) : (
-                           <span className="px-2 py-1 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-md uppercase flex items-center gap-1"><Activity size={10}/> Pendente</span>
+                           <span className="px-2 py-1 bg-rose-100 text-rose-700 text-xs font-medium rounded-md uppercase flex items-center gap-1"><Activity size={10}/> Pendente</span>
                         )}
                       </div>
                       
-                      <h4 className="font-bold text-stone-800 text-sm mb-1">{proto.title}</h4>
+                      <h4 className="font-semibold text-ink text-sm mb-1">{proto.title}</h4>
                       
                       {isFilled ? (
                         <div className="flex-1 mb-4 flex flex-col gap-2">
                            {proto.key === 'qvv' ? (
-                              <p className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">
+                              <p className="text-xs text-ink-soft font-medium uppercase tracking-wide">
                                 Feito: {isFilled.date} | Total: {isFilled.score}% (F: {isFilled.domains?.fisico ?? isFilled.domains?.Fisico ?? 0}% / S: {isFilled.domains?.['Sócio-emocional'] ?? isFilled.domains?.socio_emocional ?? isFilled.domains?.socio ?? 0}%)
                               </p>
                             ) : (
-                              <p className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">
+                              <p className="text-xs text-ink-soft font-medium uppercase tracking-wide">
                                 Feito em: {isFilled.date} | Pontos: {isFilled.score}
                               </p>
                             )}
-                           <div className="bg-white border border-emerald-100 rounded-lg p-2.5 shadow-sm mt-1">
+                           <div className="bg-white border border-emerald-100 rounded-lg p-2.5 mt-1">
                              <div className="flex items-center gap-1 text-emerald-700 mb-1">
-                               <BrainCircuit size={12} /> <span className="text-[10px] font-bold uppercase tracking-widest">Resumo IA</span>
+                               <ClipboardList size={14} aria-hidden="true" /> <span className="text-xs font-medium uppercase tracking-wide">Resumo do protocolo</span>
                              </div>
-                             <p className="text-xs text-stone-700 leading-tight line-clamp-4">{isFilled.tip || isFilled.summary}</p>
+                             <p className="text-xs text-ink leading-tight line-clamp-4">{isFilled.tip || isFilled.summary}</p>
                            </div>
                         </div>
                       ) : (
-                        <p className="text-xs text-stone-500 line-clamp-2 mb-4 flex-1">{proto.desc}</p>
+                        <p className="text-xs text-ink-soft line-clamp-2 mb-4 flex-1">{proto.desc}</p>
                       )}
 
                       {isFilled ? (
                          <div className="flex gap-2 mt-auto">
-                            <Button variant="outline" onClick={() => openProtocolViewModal(proto.key)} className="w-full text-xs h-8 border-stone-300 text-stone-700 hover:bg-stone-100 hover:text-stone-900">
+                            <Button variant="outline" onClick={() => openProtocolViewModal(proto.key)} className="w-full min-h-[44px] text-sm border-line text-ink hover:bg-mist hover:text-ink">
                               <Eye size={14} className="mr-1"/> Ver
                             </Button>
-                            <Button variant="outline" onClick={() => setProtocolToReset(proto.key)} className="w-full text-xs h-8 border-stone-300 text-rose-600 hover:bg-rose-50 hover:border-rose-200" title="Apagar e refazer">
+                            <Button variant="outline" onClick={() => setProtocolToReset(proto.key)} className="w-full min-h-[44px] text-sm border-line text-rose-600 hover:bg-rose-50 hover:border-rose-200" title="Apagar e refazer">
                               <RotateCcw size={14} className="mr-1"/> Refazer
                             </Button>
                          </div>
                       ) : (
                          <div className="flex gap-2 mt-auto">
-                            <Button variant="outline" onClick={() => openProtocolFillModal(proto.key)} className="w-full text-xs h-8 border-stone-300 group-hover:border-[#D46F54] group-hover:text-[#D46F54]">
-                              Preencher Manual
+                            <Button variant="outline" onClick={() => openProtocolFillModal(proto.key)} className="w-full min-h-[44px] text-sm border-line group-hover:border-pine group-hover:text-pine">
+                              Preencher
                             </Button>
-                            <Button variant="outline" onClick={() => handleGenerateProtocolLink(proto.key)} className="w-10 h-8 border-stone-300 text-stone-500 hover:text-blue-600 hover:bg-blue-50 p-0" title="Gerar link para o paciente">
+                            <Button variant="outline" aria-label={`Gerar link do protocolo ${proto.title} para o paciente`} onClick={() => handleGenerateProtocolLink(proto.key)} className="min-w-[44px] min-h-[44px] border-line text-ink-soft hover:text-pine-dark hover:bg-mist p-0" title="Gerar link para o paciente">
                               <Share2 size={14} />
                             </Button>
                          </div>
@@ -1147,34 +1138,34 @@ export default function PatientDetail() {
         {/* ========================================== */}
         {activeTab === "voicelab" && (
           <div className="space-y-6 max-w-5xl mx-auto">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-5 rounded-2xl border border-stone-200 shadow-sm gap-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-5 rounded-2xl border border-line gap-4">
               <div>
-                <h3 className="font-bold text-stone-800 text-lg flex items-center gap-2">
-                  <AudioLines size={20} className="text-[#D46F54]" /> Histórico de Análise Acústica
+                <h3 className="font-semibold text-ink text-lg flex items-center gap-2">
+                  <AudioLines size={20} className="text-pine" /> Histórico de Análise Acústica
                 </h3>
-                <p className="text-sm text-stone-500 mt-1">Acompanhe a evolução dos parâmetros acústicos do paciente extraídos automaticamente do laboratório.</p>
+                <p className="text-sm text-ink-soft mt-1">Acompanhe a evolução dos parâmetros acústicos do paciente extraídos automaticamente do laboratório.</p>
               </div>
               <Link to={`/voice-lab?patient_id=${id}`}>
-                <Button className="bg-[#D46F54] hover:bg-[#B75C46] text-white shrink-0 shadow-md w-full sm:w-auto">
+                <Button className="bg-pine hover:bg-pine-dark text-white shrink-0 w-full sm:w-auto">
                   <Plus size={18} className="mr-2" /> Nova Análise (Lab)
                 </Button>
               </Link>
             </div>
 
-            {/* 👇 Usando voiceLabHistory aqui */}
+            {/* Usando voiceLabHistory aqui */}
             {voiceLabHistory.length === 0 ? (
-              <div className="bg-stone-50 border-2 border-dashed border-stone-200 rounded-2xl p-10 text-center">
-                <AudioLines size={40} className="text-stone-300 mx-auto mb-3" />
-                <h4 className="font-bold text-stone-600 mb-1">Nenhuma gravação encontrada</h4>
-                <p className="text-sm text-stone-500 mb-4">Acesse o Voice Lab para capturar e processar o primeiro áudio deste paciente.</p>
+              <div className="bg-mist border-2 border-dashed border-line rounded-2xl p-10 text-center">
+                <AudioLines size={40} className="text-ink-soft mx-auto mb-3" />
+                <h4 className="font-semibold text-ink-soft mb-1">Nenhuma gravação encontrada</h4>
+                <p className="text-sm text-ink-soft mb-4">Acesse o Voice Lab para capturar e processar o primeiro áudio deste paciente.</p>
                 <Link to={`/voice-lab?patient_id=${id}`}>
-                  <Button variant="outline" className="border-stone-300 text-stone-700">Acessar Laboratório Vocal</Button>
+                  <Button variant="outline" className="border-line text-ink">Acessar Laboratório Vocal</Button>
                 </Link>
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-                  {/* 👇 E usando voiceLabHistory aqui também! Sem chance de erro agora! */}
+                  {/* E usando voiceLabHistory aqui também! Sem chance de erro agora! */}
                   {voiceLabHistory.map((item) => {
                     const isSelected = selectedAnalyses.includes(item.id);
                     
@@ -1182,15 +1173,15 @@ export default function PatientDetail() {
                       <div 
                         key={item.id} 
                         className={`border p-5 rounded-2xl relative transition-all ${
-                          isSelected ? 'border-[#D46F54] bg-[#F3E7E4] shadow-md' : 'border-gray-200 bg-white hover:shadow-sm'
+                          isSelected ? 'border-pine bg-mist' : 'border-line bg-white'
                         }`}
                       >
                         {/* Checkbox de Seleção */}
                         <div className="absolute top-5 right-5 flex items-center gap-2">
-                          {isSelected && <span className="text-xs font-bold text-[#D46F54]">Selecionado</span>}
+                          {isSelected && <span className="text-xs font-semibold text-pine">Selecionado</span>}
                           <input 
                             type="checkbox" 
-                            className="w-5 h-5 accent-[#D46F54] cursor-pointer"
+                            className="w-5 h-5 accent-pine cursor-pointer"
                             checked={isSelected}
                             onChange={() => toggleAnalysisSelection(item.id)}
                           />
@@ -1202,24 +1193,24 @@ export default function PatientDetail() {
                             <AudioLines className="w-5 h-5" />
                           </div>
                           <div>
-                            <h3 className="font-bold text-gray-800 text-sm">Gravação Processada</h3>
-                            <p className="text-xs text-gray-500">{item.date}</p>
+                            <h3 className="font-semibold text-ink text-sm">Gravação Processada</h3>
+                            <p className="text-xs text-ink-soft">{item.date}</p>
                           </div>
                         </div>
 
                         {/* Caixinha Cinza com os Números */}
-                        <div className="bg-gray-50 rounded-xl p-3 flex justify-between text-center mb-4">
-                          <div><p className="text-[10px] text-gray-500 font-bold uppercase">F0</p><p className="text-sm font-bold">{item.f0}</p></div>
-                          <div><p className="text-[10px] text-gray-500 font-bold uppercase">Jitter</p><p className="text-sm font-bold">{item.jitter}</p></div>
-                          <div><p className="text-[10px] text-gray-500 font-bold uppercase">Shimmer</p><p className="text-sm font-bold">{item.shimmer}</p></div>
-                          <div><p className="text-[10px] text-gray-500 font-bold uppercase">NHR</p><p className="text-sm font-bold">{item.nhr}</p></div>
+                        <div className="bg-mist rounded-xl p-3 flex justify-between text-center mb-4">
+                          <div><p className="text-xs text-ink-soft font-medium uppercase">F0</p><p className="text-sm font-medium">{item.f0}</p></div>
+                          <div><p className="text-xs text-ink-soft font-medium uppercase">Jitter</p><p className="text-sm font-medium">{item.jitter}</p></div>
+                          <div><p className="text-xs text-ink-soft font-medium uppercase">Shimmer</p><p className="text-sm font-medium">{item.shimmer}</p></div>
+                          <div><p className="text-xs text-ink-soft font-medium uppercase">NHR</p><p className="text-sm font-medium">{item.nhr}</p></div>
                         </div>
 
                         <div className="flex justify-between items-center">
-                          <p className="text-xs text-gray-500 truncate max-w-[70%]"><b>Obs:</b> {item.obs}</p>
+                          <p className="text-xs text-ink-soft truncate max-w-[70%]"><b>Obs:</b> {item.obs}</p>
                           <button 
                             onClick={() => openAnalysisDetail(item)}
-                            className="text-xs font-bold text-[#D46F54] hover:underline"
+                            className="text-xs font-semibold text-pine hover:underline"
                           >
                             Ver Laudo Completo
                           </button>
@@ -1231,13 +1222,13 @@ export default function PatientDetail() {
 
                 {/* Botão Flutuante */}
                 {selectedAnalyses.length > 0 && (
-                  <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-4 z-50">
+                  <div className="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-ink text-white px-6 py-3 rounded-full flex items-center gap-4 z-50">
                     <span className="text-sm font-medium">{selectedAnalyses.length} / 2 selecionados</span>
                     {selectedAnalyses.length === 2 && (
                       <button 
                         onClick={handleCompareAnalyses}
                         disabled={isComparing}
-                        className="bg-[#D46F54] hover:bg-[#B75C46] px-4 py-1.5 rounded-full text-sm font-bold transition-colors"
+                        className="bg-pine hover:bg-pine-dark px-4 py-1.5 rounded-full text-sm font-semibold transition-colors"
                       >
                         {isComparing ? "Calculando..." : "Comparar Evolução"}
                       </button>
@@ -1256,23 +1247,23 @@ export default function PatientDetail() {
         {/* ========================================== */}
         {activeTab === "soap" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-stone-200 shadow-sm">
+            <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-line">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-                <h3 className="text-sm font-bold text-stone-800">Nova Evolução Clínica</h3>
-                <div className="flex bg-stone-100 rounded-lg p-1 w-full sm:w-auto">
-                  <button type="button" onClick={() => setSoapForm({...soapForm, attendance: 'presente'})} className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1 ${soapForm.attendance === 'presente' ? 'bg-white shadow-sm text-emerald-600' : 'text-stone-500'}`}><CheckCircle2 size={14} /> Presente</button>
-                  <button type="button" onClick={() => setSoapForm({...soapForm, attendance: 'falta'})} className={`flex-1 sm:flex-none px-3 py-1.5 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1 ${soapForm.attendance === 'falta' ? 'bg-white shadow-sm text-rose-600' : 'text-stone-500'}`}><XCircle size={14} /> Faltou</button>
+                <h3 className="text-sm font-semibold text-ink">Nova Evolução Clínica</h3>
+                <div className="flex bg-mist rounded-lg p-1 w-full sm:w-auto">
+                  <button type="button" onClick={() => setSoapForm({...soapForm, attendance: 'presente'})} className={`flex-1 sm:flex-none min-h-[44px] px-3 py-1.5 rounded-md text-sm font-semibold transition-all flex items-center justify-center gap-1 ${soapForm.attendance === 'presente' ? 'bg-white text-emerald-600' : 'text-ink-soft'}`}><CheckCircle2 size={14} /> Presente</button>
+                  <button type="button" onClick={() => setSoapForm({...soapForm, attendance: 'falta'})} className={`flex-1 sm:flex-none min-h-[44px] px-3 py-1.5 rounded-md text-sm font-semibold transition-all flex items-center justify-center gap-1 ${soapForm.attendance === 'falta' ? 'bg-white text-rose-600' : 'text-ink-soft'}`}><XCircle size={14} /> Faltou</button>
                 </div>
               </div>
               
               {soapForm.attendance === 'presente' ? (
                 <form onSubmit={(e) => { e.preventDefault(); saveSoapMutation.mutate({ patient_id: id, session_date: new Date().toISOString().split('T')[0], ...soapForm }); }} className="space-y-4">
-                  <div><label className="text-xs font-bold text-[#B75C46] mb-1 block">Subjetivo (S)</label><Textarea placeholder="Descreva o que o paciente relatou..." value={soapForm.subjective} onChange={e => setSoapForm({...soapForm, subjective: e.target.value})} className="bg-stone-50 resize-none text-sm" /></div>
-                  <div><label className="text-xs font-bold text-blue-700 mb-1 block">Objetivo (O)</label><Textarea placeholder="Descreva o que foi observado..." value={soapForm.objective} onChange={e => setSoapForm({...soapForm, objective: e.target.value})} className="bg-stone-50 resize-none text-sm" /></div>
-                  <div><label className="text-xs font-bold text-emerald-700 mb-1 block">Avaliação (A)</label><Textarea placeholder="Descreva a avaliação clínica..." value={soapForm.assessment} onChange={e => setSoapForm({...soapForm, assessment: e.target.value})} className="bg-stone-50 resize-none text-sm" /></div>
-                  <div><label className="text-xs font-bold text-amber-700 mb-1 block">Plano (P)</label><Textarea placeholder="Descreva o plano de tratamento..." value={soapForm.plan} onChange={e => setSoapForm({...soapForm, plan: e.target.value})} className="bg-stone-50 resize-none text-sm" /></div>
+                  <div><label className="text-xs font-semibold text-pine-dark mb-1 block">Subjetivo (S)</label><Textarea placeholder="Descreva o que o paciente relatou..." value={soapForm.subjective} onChange={e => setSoapForm({...soapForm, subjective: e.target.value})} className="bg-mist resize-none text-sm" /></div>
+                  <div><label className="text-xs font-semibold text-pine-dark mb-1 block">Objetivo (O)</label><Textarea placeholder="Descreva o que foi observado..." value={soapForm.objective} onChange={e => setSoapForm({...soapForm, objective: e.target.value})} className="bg-mist resize-none text-sm" /></div>
+                  <div><label className="text-xs font-semibold text-emerald-700 mb-1 block">Avaliação (A)</label><Textarea placeholder="Descreva a avaliação clínica..." value={soapForm.assessment} onChange={e => setSoapForm({...soapForm, assessment: e.target.value})} className="bg-mist resize-none text-sm" /></div>
+                  <div><label className="text-xs font-semibold text-amber-700 mb-1 block">Plano (P)</label><Textarea placeholder="Descreva o plano de tratamento..." value={soapForm.plan} onChange={e => setSoapForm({...soapForm, plan: e.target.value})} className="bg-mist resize-none text-sm" /></div>
                   <div className="pt-2 flex justify-end">
-                    <Button type="submit" disabled={saveSoapMutation.isPending} className="bg-[#D46F54] hover:bg-[#B75C46] text-white w-full sm:w-auto">
+                    <Button type="submit" disabled={saveSoapMutation.isPending} className="bg-pine hover:bg-pine-dark text-white w-full sm:w-auto">
                       {saveSoapMutation.isPending ? "Salvando..." : "Salvar Evolução"}
                     </Button>
                   </div>
@@ -1280,40 +1271,40 @@ export default function PatientDetail() {
               ) : (
                 <div className="py-6 px-4 text-center border-2 border-dashed border-rose-200 rounded-xl bg-rose-50">
                   <XCircle size={40} className="mx-auto text-rose-300 mb-3" />
-                  <p className="text-rose-700 font-bold mb-3">Paciente ausente na sessão.</p>
+                  <p className="text-rose-700 font-semibold mb-3">Paciente ausente na sessão.</p>
                   
                   <div className="max-w-md mx-auto mb-4 text-left">
-                    <label className="text-xs font-bold text-rose-700 mb-1 block">Motivo / Observação (Opcional)</label>
+                    <label className="text-xs font-semibold text-rose-700 mb-1 block">Motivo / Observação (Opcional)</label>
                     <Textarea 
                       placeholder="Ex: Esqueceu, reagendou, problema com transporte..." 
                       value={soapForm.absence_reason} 
                       onChange={e => setSoapForm({...soapForm, absence_reason: e.target.value})} 
-                      className="bg-white border-rose-200 focus:border-rose-400 focus:ring-rose-400 resize-none text-sm text-stone-700 placeholder:text-stone-400" 
+                      className="bg-white border-rose-200 focus:border-rose-400 focus:ring-rose-400 resize-none text-sm text-ink placeholder:text-ink-soft" 
                       rows={3}
                     />
                   </div>
 
-                  <Button variant="outline" onClick={() => saveSoapMutation.mutate({ patient_id: id, session_date: new Date().toISOString().split('T')[0], ...soapForm })} disabled={saveSoapMutation.isPending} className="border-rose-300 text-rose-700 hover:bg-rose-100 hover:text-rose-800 font-bold">
+                  <Button variant="outline" onClick={() => saveSoapMutation.mutate({ patient_id: id, session_date: new Date().toISOString().split('T')[0], ...soapForm })} disabled={saveSoapMutation.isPending} className="border-rose-300 text-rose-700 hover:bg-rose-100 hover:text-rose-800 font-semibold">
                     {saveSoapMutation.isPending ? "Registrando..." : "Registrar Falta no Histórico"}
                   </Button>
                 </div>
               )}
             </div>
 
-            <div className="bg-stone-50 rounded-2xl p-6 border border-stone-200 flex flex-col h-full">
-              <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Últimas Evoluções</h3>
-              {records.length === 0 ? <p className="text-sm text-stone-400 italic">Nenhum registro anterior.</p> : (
+            <div className="bg-mist rounded-2xl p-6 border border-line flex flex-col h-full">
+              <h3 className="text-xs uppercase tracking-wide text-ink-soft font-medium mb-4">Últimas Evoluções</h3>
+              {records.length === 0 ? <p className="text-sm text-ink-soft italic">Nenhum registro anterior.</p> : (
                 <>
                   <div className="space-y-4 flex-1">
                     {(showAllRecords ? [...records].reverse() : [...records].reverse().slice(0, 5)).map((r, idx) => (
-                      <div key={idx} onClick={() => setSelectedRecord(r)} className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm text-sm cursor-pointer hover:border-[#D46F54] hover:shadow-md transition-all group">
-                        <div className="flex justify-between items-center mb-2 border-b border-stone-100 pb-2">
-                          <span className="text-[10px] font-bold text-stone-400 block">{r.session_date}</span>
-                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${r.attendance === 'falta' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                      <div key={idx} onClick={() => setSelectedRecord(r)} className="bg-white p-4 rounded-xl border border-line text-sm cursor-pointer hover:border-pine transition-all group">
+                        <div className="flex justify-between items-center mb-2 border-b border-line pb-2">
+                          <span className="text-xs font-semibold text-ink-soft block">{r.session_date}</span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium uppercase tracking-wide ${r.attendance === 'falta' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
                             {r.attendance === 'falta' ? 'Falta' : 'Presente'}
                           </span>
                         </div>
-                        <div className="space-y-1 text-xs text-stone-600 line-clamp-3 group-hover:text-stone-800">
+                        <div className="space-y-1 text-xs text-ink-soft line-clamp-3 group-hover:text-ink">
                           {r.attendance === 'falta' ? (
                             <div className="space-y-1 mt-1">
                               <p className="italic text-rose-600 font-medium">Sessão não realizada.</p>
@@ -1323,8 +1314,8 @@ export default function PatientDetail() {
                             </div>
                           ) : (
                             <>
-                              {r.subjective && <p><strong className="text-[#B75C46]">S:</strong> {r.subjective}</p>} 
-                              {r.objective && <p><strong className="text-blue-700">O:</strong> {r.objective}</p>} 
+                              {r.subjective && <p><strong className="text-pine-dark">S:</strong> {r.subjective}</p>} 
+                              {r.objective && <p><strong className="text-pine-dark">O:</strong> {r.objective}</p>} 
                               {r.assessment && <p><strong className="text-emerald-700">A:</strong> {r.assessment}</p>} 
                               {r.plan && <p><strong className="text-amber-700">P:</strong> {r.plan}</p>}
                             </>
@@ -1335,11 +1326,11 @@ export default function PatientDetail() {
                   </div>
 
                   {records.length > 5 && (
-                    <div className="pt-4 mt-4 border-t border-stone-200">
+                    <div className="pt-4 mt-4 border-t border-line">
                       <Button 
                         variant="ghost" 
                         onClick={() => setShowAllRecords(!showAllRecords)} 
-                        className="w-full text-xs font-bold text-stone-500 hover:text-[#D46F54] hover:bg-[#F3E7E4]/50"
+                        className="w-full text-xs font-semibold text-ink-soft hover:text-pine hover:bg-mist/50"
                       >
                         {showAllRecords ? "Ocultar Histórico Antigo" : `Exibir todas as evoluções (${records.length})`}
                       </Button>
@@ -1359,13 +1350,13 @@ export default function PatientDetail() {
             <div className="bg-rose-50 rounded-t-2xl p-4 border border-b-0 border-rose-200 flex items-start gap-3">
               <Lock className="text-rose-600 mt-0.5" size={20} />
               <div>
-                <h3 className="text-rose-800 font-bold">Área Restrita (Notas Privadas)</h3>
+                <h3 className="text-rose-800 font-semibold">Notas privadas — só você vê</h3>
                 <p className="text-xs text-rose-600 mt-1">Este conteúdo é criptografado e nunca compartilhado com a IA ou pacientes.</p>
               </div>
             </div>
-            <div className="bg-white p-6 border border-rose-200 rounded-b-2xl shadow-sm">
-              <Textarea rows={10} placeholder="Anotações confidenciais..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="bg-stone-50 resize-none border-stone-300 mb-4" />
-              <div className="flex justify-end"><Button onClick={async () => { try { await api.put(`/patients/${id}/private-note`, { note: privateNote }); toast.success("Nota privada salva."); } catch { toast.error("Erro ao salvar a nota."); } }} className="bg-stone-800 hover:bg-black text-white font-bold w-full sm:w-auto">Salvar Nota Privada</Button></div>
+            <div className="bg-white p-6 border border-rose-200 rounded-b-2xl">
+              <Textarea rows={10} placeholder="Anotações confidenciais..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="bg-mist resize-none border-line mb-4" />
+              <div className="flex justify-end"><Button onClick={async () => { try { await api.put(`/patients/${id}/private-note`, { note: privateNote }); toast.success("Nota privada salva."); } catch { toast.error("Erro ao salvar a nota."); } }} className="bg-ink hover:bg-black text-white font-semibold w-full sm:w-auto">Salvar Nota Privada</Button></div>
             </div>
           </div>
         )}
@@ -1375,46 +1366,46 @@ export default function PatientDetail() {
         {/* ========================================== */}
         {activeTab === "exams" && (
           <div className="space-y-6 max-w-5xl mx-auto">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white border border-stone-200 p-4 rounded-2xl shadow-sm gap-4">
-              <div className="flex items-center gap-2 text-stone-600 font-bold text-sm overflow-x-auto w-full custom-scrollbar pb-1 sm:pb-0">
-                <button onClick={() => setCurrentFolder(null)} className={`hover:text-[#D46F54] transition-colors flex items-center gap-2 whitespace-nowrap ${!currentFolder ? 'text-[#D46F54]' : ''}`} title="Ir para a raiz"><FolderOpen size={18} /> Arquivos</button>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white border border-line p-4 rounded-2xl gap-4">
+              <div className="flex items-center gap-2 text-ink-soft font-semibold text-sm overflow-x-auto w-full pb-1 sm:pb-0">
+                <button type="button" onClick={() => setCurrentFolder(null)} className={`min-h-[44px] hover:text-pine-dark transition-colors flex items-center gap-2 whitespace-nowrap ${!currentFolder ? 'text-pine' : ''}`} title="Ir para a raiz"><FolderOpen size={18} /> Arquivos</button>
                 {currentFolder && (
-                  <><ChevronRight size={16} className="text-stone-400 shrink-0" /><span className="text-stone-800 bg-stone-100 px-3 py-1 rounded-lg whitespace-nowrap">{folders.find(f => f.folder_id === currentFolder)?.name}</span></>
+                  <><ChevronRight size={16} className="text-ink-soft shrink-0" /><span className="text-ink bg-mist px-3 py-1 rounded-lg whitespace-nowrap">{folders.find(f => f.folder_id === currentFolder)?.name}</span></>
                 )}
               </div>
-              <Button onClick={() => setIsFolderModalOpen(true)} variant="outline" className="border-stone-300 bg-stone-50 hover:bg-stone-100 px-3 shrink-0"><FolderPlus size={18} className="text-[#D46F54] sm:mr-2" /> <span className="hidden sm:inline">Nova Pasta</span></Button>
+              <Button onClick={() => setIsFolderModalOpen(true)} variant="outline" className="border-line bg-mist hover:bg-mist px-3 shrink-0"><FolderPlus size={18} className="text-pine sm:mr-2" /> <span className="hidden sm:inline">Nova Pasta</span></Button>
             </div>
 
-            <div className="bg-white border-2 border-dashed border-stone-300 hover:border-[#D46F54] transition-colors rounded-3xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden group">
+            <div className="bg-white border-2 border-dashed border-line hover:border-pine transition-colors rounded-2xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden group">
               <input type="file" multiple onChange={(e) => uploadFileMutation.mutate(Array.from(e.target.files))} disabled={uploadFileMutation.isPending} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed" />
-              <div className={`transition-transform duration-300 ${uploadFileMutation.isPending ? 'scale-110' : 'group-hover:-translate-y-1'}`}>
-                {uploadFileMutation.isPending ? <Activity size={40} className="text-[#D46F54] animate-pulse mb-3 mx-auto" /> : <UploadCloud size={40} className="text-stone-300 group-hover:text-[#D46F54] mb-3 mx-auto transition-colors" />}
+              <div className={`transition-transform duration-300 ${uploadFileMutation.isPending ? 'scale-110' : 'group-'}`}>
+                {uploadFileMutation.isPending ? <Activity size={40} className="text-pine animate-pulse mb-3 mx-auto" /> : <UploadCloud size={40} className="text-ink-soft group-hover:text-pine mb-3 mx-auto transition-colors" />}
               </div>
-              <h3 className="text-base font-bold text-stone-700">{uploadFileMutation.isPending ? 'Enviando...' : `Anexar em: ${currentFolder ? folders.find(f => f.folder_id === currentFolder)?.name : 'Raiz Geral'}`}</h3>
+              <h3 className="text-base font-semibold text-ink">{uploadFileMutation.isPending ? 'Enviando...' : `Anexar em: ${currentFolder ? folders.find(f => f.folder_id === currentFolder)?.name : 'Raiz Geral'}`}</h3>
             </div>
 
-            <div className="bg-white border border-stone-200 rounded-3xl p-6 shadow-sm min-h-[300px]">
+            <div className="bg-white border border-line rounded-2xl p-6 min-h-[300px]">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {!currentFolder && folders.map(folder => (
-                  <div key={folder.folder_id} onClick={() => setCurrentFolder(folder.folder_id)} className="flex items-center gap-4 p-4 rounded-2xl border border-amber-100 bg-amber-50/30 hover:bg-amber-50 hover:shadow-md transition-all cursor-pointer group">
-                    <div className="w-12 h-12 shrink-0 bg-white rounded-xl shadow-sm border border-amber-100 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform"><Folder size={24} fill="currentColor" className="opacity-20" /><Folder size={24} className="absolute" /></div>
-                    <div className="flex-1 min-w-0"><p className="font-bold text-sm text-stone-800 truncate">{folder.name}</p><p className="text-[11px] font-bold text-stone-400 mt-1 uppercase">{folder.date}</p></div>
+                  <div key={folder.folder_id} onClick={() => setCurrentFolder(folder.folder_id)} className="flex items-center gap-4 p-4 rounded-2xl border border-amber-100 bg-amber-50/30 hover:bg-amber-50 transition-all cursor-pointer group">
+                    <div className="w-12 h-12 shrink-0 bg-white rounded-xl border border-amber-100 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform"><Folder size={24} fill="currentColor" className="opacity-20" /><Folder size={24} className="absolute" /></div>
+                    <div className="flex-1 min-w-0"><p className="font-medium text-sm text-ink truncate">{folder.name}</p><p className="text-xs font-medium text-ink-soft mt-1 uppercase">{folder.date}</p></div>
                   </div>
                 ))}
                 {attachments.filter(a => a.folder_id === currentFolder).map(file => (
-                  <div key={file.attachment_id} className="flex items-center gap-3 p-4 rounded-2xl border border-stone-100 bg-stone-50 hover:bg-white hover:shadow-md transition-all group">
-                    <div className="w-10 h-10 shrink-0 bg-white rounded-xl shadow-sm border border-stone-100 flex items-center justify-center">{getFileIcon(file.type)}</div>
-                    <div className="flex-1 min-w-0"><p className="font-bold text-sm text-stone-800 truncate" title={file.name}>{file.name}</p><p className="text-[10px] font-bold text-stone-400 mt-0.5 uppercase tracking-wider">{file.size} • {file.date}</p></div>
+                  <div key={file.attachment_id} className="flex items-center gap-3 p-4 rounded-2xl border border-line bg-mist hover:bg-white transition-all group">
+                    <div className="w-10 h-10 shrink-0 bg-white rounded-xl border border-line flex items-center justify-center">{getFileIcon(file.type)}</div>
+                    <div className="flex-1 min-w-0"><p className="font-medium text-sm text-ink truncate" title={file.name}>{file.name}</p><p className="text-xs font-medium text-ink-soft mt-0.5 uppercase tracking-wide">{file.size} • {file.date}</p></div>
                     <div className="flex items-center gap-1 shrink-0 opacity-0 lg:group-hover:opacity-100 transition-opacity lg:opacity-0 opacity-100">
-                      <button onClick={(e) => { e.stopPropagation(); setPreviewFile(file); }} className="p-2 text-stone-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"><Eye size={16} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); handleDownloadAttachment(file); }} className="p-2 text-stone-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"><Download size={16} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); deleteAttachmentMutation.mutate(file.attachment_id); }} className="p-2 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
+                      <button type="button" aria-label={`Visualizar ${file.name}`} onClick={(e) => { e.stopPropagation(); setPreviewFile(file); }} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 text-ink-soft hover:text-pine-dark hover:bg-mist rounded-lg transition-colors"><Eye size={16} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Baixar ${file.name}`} onClick={(e) => { e.stopPropagation(); handleDownloadAttachment(file); }} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 text-ink-soft hover:text-pine-dark hover:bg-mist rounded-lg transition-colors"><Download size={16} aria-hidden="true" /></button>
+                      <button type="button" aria-label={`Excluir ${file.name}`} onClick={(e) => { e.stopPropagation(); deleteAttachmentMutation.mutate(file.attachment_id); }} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 text-ink-soft hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={16} aria-hidden="true" /></button>
                     </div>
                   </div>
                 ))}
               </div>
-              {!currentFolder && folders.length === 0 && attachments.filter(a => !a.folder_id).length === 0 && <div className="text-center py-12 text-stone-400 italic">Nenhuma pasta ou arquivo na raiz.</div>}
-              {currentFolder && attachments.filter(a => a.folder_id === currentFolder).length === 0 && <div className="text-center py-12 text-stone-400 italic">Esta pasta está vazia.</div>}
+              {!currentFolder && folders.length === 0 && attachments.filter(a => !a.folder_id).length === 0 && <div className="text-center py-12 text-ink-soft italic">Nenhuma pasta ou arquivo na raiz.</div>}
+              {currentFolder && attachments.filter(a => a.folder_id === currentFolder).length === 0 && <div className="text-center py-12 text-ink-soft italic">Esta pasta está vazia.</div>}
             </div>
           </div>
         )}
@@ -1424,38 +1415,38 @@ export default function PatientDetail() {
         {/* ========================================== */}
         {activeTab === "activities" && (
           <div className="space-y-6 max-w-5xl mx-auto">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-5 rounded-2xl border border-stone-200 shadow-sm gap-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-5 rounded-2xl border border-line gap-4">
               <div>
-                <h3 className="font-bold text-stone-800 text-lg flex items-center gap-2"><Award size={20} className="text-[#D46F54]" /> Atividades e Desafios</h3>
-                <p className="text-sm text-stone-500 mt-1">Acompanhe a adesão aos exercícios em casa e o histórico clínico.</p>
+                <h3 className="font-semibold text-ink text-lg flex items-center gap-2"><Award size={20} className="text-pine" /> Atividades e Desafios</h3>
+                <p className="text-sm text-ink-soft mt-1">Acompanhe a adesão aos exercícios em casa e o histórico clínico.</p>
               </div>
-              <Button onClick={() => setIsActivityModalOpen(true)} className="bg-[#D46F54] hover:bg-[#B75C46] text-white shrink-0 w-full sm:w-auto"><Plus size={16} className="mr-2" /> Nova Atividade</Button>
+              <Button onClick={() => setIsActivityModalOpen(true)} className="bg-pine hover:bg-pine-dark text-white shrink-0 w-full sm:w-auto"><Plus size={16} className="mr-2" /> Nova Atividade</Button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
-                <h4 className="text-xs font-bold text-stone-500 uppercase tracking-widest flex items-center gap-2 mb-2"><Calendar size={14} /> Em Andamento (Nesta Semana)</h4>
+                <h4 className="text-xs font-medium text-ink-soft uppercase tracking-wide flex items-center gap-2 mb-2"><Calendar size={14} /> Em Andamento (Nesta Semana)</h4>
                 {activities.filter(a => a.status === "in_progress").map(activity => (
-                  <div key={activity.activity_id || activity.id} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                  <div key={activity.activity_id || activity.id} className="bg-white border border-line rounded-2xl p-5 transition-shadow">
                     <div className="flex justify-between items-start mb-3">
                       <div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold uppercase tracking-wider mb-2"><Home size={12} /> Para Casa</span>
-                        <h4 className="font-bold text-stone-800">{activity.title}</h4>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-mist text-pine-dark text-xs font-medium uppercase tracking-wide mb-2"><Home size={12} /> Para Casa</span>
+                        <h4 className="font-semibold text-ink">{activity.title}</h4>
                       </div>
                     </div>
-                    <p className="text-sm text-stone-600 mb-5 leading-relaxed whitespace-pre-wrap">{activity.description}</p>
-                    <div className="bg-stone-50 rounded-xl p-4 border border-stone-100">
+                    <p className="text-sm text-ink-soft mb-5 leading-relaxed whitespace-pre-wrap">{activity.description}</p>
+                    <div className="bg-mist rounded-xl p-4 border border-line">
                       <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs font-bold text-stone-500">Progresso da Semana</span>
-                        <span className="text-xs font-bold text-[#D46F54]">{activity.days_completed?.filter(Boolean).length || 0} / {activity.days_total || 7} dias</span>
+                        <span className="text-xs font-semibold text-ink-soft">Progresso da Semana</span>
+                        <span className="text-xs font-semibold text-pine">{activity.days_completed?.filter(Boolean).length || 0} / {activity.days_total || 7} dias</span>
                       </div>
                       <div className="flex justify-between gap-1 sm:gap-2">
                         {(activity.days_completed || [false, false, false, false, false, false, false]).map((isDone, index) => (
                           <div key={index} className="flex flex-col items-center gap-1.5 flex-1">
-                            <div className={`w-full h-8 rounded-lg flex items-center justify-center transition-colors ${isDone ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-stone-200 text-stone-400 border border-stone-300'}`}>
+                            <div className={`w-full h-8 rounded-lg flex items-center justify-center transition-colors ${isDone ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-sage text-ink-soft border border-line'}`}>
                               {isDone ? <CheckSquare size={16} /> : <span className="text-xs font-medium">{index + 1}</span>}
                             </div>
-                            <span className="text-[9px] font-bold text-stone-400 uppercase">Dia {index + 1}</span>
+                            <span className="text-xs font-medium text-ink-soft uppercase">Dia {index + 1}</span>
                           </div>
                         ))}
                       </div>
@@ -1463,29 +1454,29 @@ export default function PatientDetail() {
                   </div>
                 ))}
                 {activities.filter(a => a.status === "in_progress").length === 0 && (
-                  <div className="text-center p-8 border border-dashed border-stone-300 rounded-2xl text-stone-400 italic text-sm">Nenhuma atividade em andamento.</div>
+                  <div className="text-center p-8 border border-dashed border-line rounded-2xl text-ink-soft italic text-sm">Nenhuma atividade em andamento.</div>
                 )}
               </div>
 
               <div className="space-y-4">
-                <h4 className="text-xs font-bold text-stone-500 uppercase tracking-widest flex items-center gap-2 mb-2"><CheckSquare size={14} /> Histórico Concluído</h4>
+                <h4 className="text-xs font-medium text-ink-soft uppercase tracking-wide flex items-center gap-2 mb-2"><CheckSquare size={14} /> Histórico Concluído</h4>
                 <div className="space-y-3">
                   {activities.filter(a => a.status === "completed").map(activity => (
-                    <div key={activity.activity_id || activity.id} className="bg-stone-50 border border-stone-200 rounded-2xl p-4 flex gap-4 opacity-80 hover:opacity-100 transition-opacity">
-                      <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${activity.type === 'clinica' ? 'bg-blue-100 text-blue-600' : 'bg-indigo-100 text-indigo-600'}`}>
+                    <div key={activity.activity_id || activity.id} className="bg-mist border border-line rounded-2xl p-4 flex gap-4 opacity-80 hover:opacity-100 transition-opacity">
+                      <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${activity.type === 'clinica' ? 'bg-mist text-pine' : 'bg-mist text-pine'}`}>
                         {activity.type === 'clinica' ? <Stethoscope size={20} /> : <Home size={20} />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-center mb-1">
-                          <h4 className="font-bold text-stone-800 text-sm truncate">{activity.title}</h4>
-                          <span className="text-[10px] font-bold text-stone-400">{activity.date || activity.start_date}</span>
+                          <h4 className="font-semibold text-ink text-sm truncate">{activity.title}</h4>
+                          <span className="text-xs font-semibold text-ink-soft">{activity.date || activity.start_date}</span>
                         </div>
-                        <p className="text-xs text-stone-600 line-clamp-2">{activity.description}</p>
+                        <p className="text-xs text-ink-soft line-clamp-2">{activity.description}</p>
                       </div>
                     </div>
                   ))}
                   {activities.filter(a => a.status === "completed").length === 0 && (
-                    <div className="text-center p-8 border border-dashed border-stone-300 rounded-2xl text-stone-400 italic text-sm">Nenhum histórico registrado.</div>
+                    <div className="text-center p-8 border border-dashed border-line rounded-2xl text-ink-soft italic text-sm">Nenhum histórico registrado.</div>
                   )}
                 </div>
               </div>
@@ -1494,27 +1485,34 @@ export default function PatientDetail() {
         )}
 
         {/* ========================================== */}
-        {/* ABA: RELATÓRIOS INTELIGENTES               */}
+        {/* ABA: RELATÓRIOS DO PACIENTE                */}
         {/* ========================================== */}
         {activeTab === "reports" && (
           <div className="space-y-6 max-w-5xl mx-auto">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gradient-to-r from-[#F3E7E4]/50 to-white p-6 rounded-2xl border border-stone-200 shadow-sm gap-4">
+            <div className="card-clinical flex flex-col sm:flex-row justify-between items-start sm:items-center p-5 sm:p-6 gap-4">
               <div>
-                <h3 className="font-bold text-stone-800 text-lg flex items-center gap-2">
-                  <LayoutTemplate size={20} className="text-[#D46F54]" /> Central de Relatórios
+                <h3 className="font-semibold text-ink text-lg flex items-center gap-2">
+                  <LayoutTemplate size={20} className="text-pine" aria-hidden="true" /> Relatórios do paciente
                 </h3>
-                <p className="text-sm text-stone-500 mt-1 max-w-lg">Crie laudos, encaminhamentos e pareceres com a ajuda do Copiloto IA analisando todo o prontuário.</p>
+                <p className="text-sm text-ink-soft mt-1 max-w-lg">Relatórios clínicos deste paciente, do rascunho ao finalizado (com adendo). Declarações, atestados e exportações ficam em <Link to="/documents" className="font-semibold text-pine-dark underline underline-offset-2">Documentos</Link>.</p>
               </div>
-              <Button onClick={handleOpenNewReport} className="bg-[#D46F54] hover:bg-[#B75C46] text-white shrink-0 shadow-md w-full sm:w-auto">
-                <Plus size={18} className="mr-2" /> Novo Relatório
+              <Button onClick={handleOpenNewReport} className="min-h-[44px] bg-pine hover:bg-pine-dark text-white shrink-0 w-full sm:w-auto">
+                <Plus size={18} className="mr-2" aria-hidden="true" /> Novo relatório
               </Button>
             </div>
 
+            {reportsHistory.length === 0 ? (
+              <EmptyState
+                icon={FileText}
+                title="Nenhum relatório deste paciente ainda"
+                description="Crie o primeiro relatório a partir das evoluções registradas."
+              />
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {reportsHistory.map(report => (
-                <div key={report.report_id || report.id} onClick={() => handleOpenExistingReport(report)} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#D46F54]/50 transition-all cursor-pointer group flex flex-col h-full">
+                <article key={report.report_id || report.id} tabIndex={0} aria-label={`Abrir relatório ${report.title}`} onKeyDown={(e) => { if (e.key === 'Enter') handleOpenExistingReport(report); }} onClick={() => handleOpenExistingReport(report)} className="bg-white border border-line rounded-2xl p-5 hover:border-pine transition-colors cursor-pointer group flex flex-col h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine">
                   <div className="flex justify-between items-start mb-3">
-                    <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ring-1 ${REPORT_STATUS_META[normalizeReportStatus(report.status)].chipClass}`}>
+                    <div className={`px-2.5 py-1 rounded-md text-xs font-medium uppercase tracking-wide ring-1 ${REPORT_STATUS_META[normalizeReportStatus(report.status)].chipClass}`}>
                       {REPORT_STATUS_META[normalizeReportStatus(report.status)].label}
                     </div>
                     
@@ -1523,22 +1521,23 @@ export default function PatientDetail() {
                         onClick={(e) => { e.stopPropagation(); if (normalizeReportStatus(report.status) !== 'finalized') setReportToDelete(report); }}
                         disabled={normalizeReportStatus(report.status) === 'finalized'}
                         aria-label={normalizeReportStatus(report.status) === 'finalized' ? 'Relatório finalizado não pode ser excluído' : 'Excluir relatório'}
-                        className="flex h-11 w-11 items-center justify-center text-stone-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D46F54] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-stone-400"
+                        className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
                         title={normalizeReportStatus(report.status) === 'finalized' ? 'Relatório finalizado não pode ser excluído' : 'Excluir Relatório'}
                       >
                         <Trash2 size={16} />
                       </button>
-                      <FileText size={20} className="text-stone-300 group-hover:text-[#D46F54] transition-colors" />
+                      <FileText size={20} className="text-ink-soft group-hover:text-pine transition-colors" />
                     </div>
                   </div>
-                  <h4 className="font-bold text-stone-800 mb-1 flex-1">{report.title}</h4>
-                  <div className="flex justify-between items-center mt-4 pt-4 border-t border-stone-100 text-xs font-bold text-stone-400">
+                  <h4 className="font-semibold text-ink mb-1 flex-1">{report.title}</h4>
+                  <div className="flex justify-between items-center mt-4 pt-4 border-t border-line text-xs font-semibold text-ink-soft">
                     <span>{report.date || (report.created_at ? new Date(report.created_at).toLocaleDateString('pt-BR') : '')}</span>
                     <span className="uppercase">{report.format}</span>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
+            )}
           </div>
         )}
       </div>
@@ -1547,13 +1546,13 @@ export default function PatientDetail() {
       {/* BLOCO 10: MODAIS GERAIS (SOAP E PASTAS)    */}
       {/* ========================================== */}
       <Dialog open={!!selectedRecord} onOpenChange={(open) => !open && setSelectedRecord(null)}>
-        <DialogContent className="hide-default-close max-w-3xl max-h-[85vh] overflow-y-auto custom-scrollbar bg-white rounded-[2rem] p-6">
+        <DialogContent className="hide-default-close max-w-3xl max-h-[85vh] overflow-y-auto bg-white rounded-2xl p-6">
           <div className="flex justify-between items-center border-b pb-4 mb-4">
-            <DialogTitle className="font-heading text-2xl text-stone-800">Detalhes da Evolução</DialogTitle>
-            <button onClick={() => setSelectedRecord(null)} className="p-2 bg-stone-100 rounded-full hover:bg-stone-200"><X size={16}/></button>
+            <DialogTitle className="font-heading text-2xl text-ink">Detalhes da Evolução</DialogTitle>
+            <button type="button" aria-label="Fechar detalhes da evolução" onClick={() => setSelectedRecord(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center p-2 bg-mist rounded-full hover:bg-sage"><X size={16} aria-hidden="true" /></button>
           </div>
           {selectedRecord && (
-            <div className="space-y-4 text-sm text-stone-700">
+            <div className="space-y-4 text-sm text-ink">
               {selectedRecord.subjective && <p><strong>S:</strong> {selectedRecord.subjective}</p>}
               {selectedRecord.objective && <p><strong>O:</strong> {selectedRecord.objective}</p>}
               {selectedRecord.assessment && <p><strong>A:</strong> {selectedRecord.assessment}</p>}
@@ -1564,38 +1563,38 @@ export default function PatientDetail() {
       </Dialog>
 
       <Dialog open={isFolderModalOpen} onOpenChange={setIsFolderModalOpen}>
-        <DialogContent className="hide-default-close max-w-sm w-[90vw] bg-white rounded-[2rem] p-6">
+        <DialogContent className="hide-default-close max-w-sm w-[90vw] bg-white rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <DialogTitle className="font-heading">Criar Nova Pasta</DialogTitle>
             <button onClick={() => setIsFolderModalOpen(false)}><X size={16}/></button>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); if (newFolderName.trim()) createFolderMutation.mutate(newFolderName); }} className="space-y-4">
-            <input type="text" autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} className="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-sm" placeholder="Nome da pasta" />
-            <Button type="submit" disabled={createFolderMutation.isPending} className="w-full bg-[#D46F54] text-white">Criar Pasta</Button>
+            <input type="text" autoFocus value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} className="w-full bg-mist border border-line rounded-xl p-3 text-sm" placeholder="Nome da pasta" />
+            <Button type="submit" disabled={createFolderMutation.isPending} className="w-full bg-pine text-white">Criar Pasta</Button>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!previewFile} onOpenChange={(open) => !open && setPreviewFile(null)}>
-        <DialogContent className="hide-default-close max-w-4xl max-h-[90vh] flex flex-col bg-stone-50/95 backdrop-blur-sm border-stone-200 w-[95vw] rounded-[2rem] p-6">
-          <div className="border-b border-stone-200 pb-3 shrink-0 flex justify-between items-center">
-             <DialogTitle className="font-heading text-xl text-stone-800 truncate pr-8">{previewFile?.name}</DialogTitle>
-             <button onClick={() => setPreviewFile(null)} className="text-stone-400 hover:text-rose-500"><X size={20}/></button>
+        <DialogContent className="hide-default-close max-w-4xl max-h-[90vh] flex flex-col bg-mist border-line w-[95vw] rounded-2xl p-6">
+          <div className="border-b border-line pb-3 shrink-0 flex justify-between items-center">
+             <DialogTitle className="font-heading text-xl text-ink truncate pr-8">{previewFile?.name}</DialogTitle>
+             <button onClick={() => setPreviewFile(null)} className="text-ink-soft hover:text-rose-500"><X size={20}/></button>
           </div>
           <div className="flex-1 overflow-hidden flex items-center justify-center pt-4">{renderPreviewContent(previewFile)}</div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isActivityModalOpen} onOpenChange={setIsActivityModalOpen}>
-        <DialogContent className="hide-default-close max-w-lg w-[95vw] bg-white rounded-[2rem] p-6">
+        <DialogContent className="hide-default-close max-w-lg w-[95vw] bg-white rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <DialogTitle className="font-heading">Atribuir Nova Atividade</DialogTitle>
             <button onClick={() => setIsActivityModalOpen(false)}><X size={16}/></button>
           </div>
           <div className="space-y-4">
-            <input type="text" value={activityForm.title} onChange={(e) => setActivityForm(prev => ({...prev, title: e.target.value}))} placeholder="Título" className="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-sm" />
-            <Button onClick={handleGenerateAiInstructions} disabled={isGeneratingAi} className="w-full bg-indigo-50 text-indigo-700 hover:bg-indigo-100">{isGeneratingAi ? "Gerando..." : "Criar Instruções com IA"}</Button>
-            <Textarea value={activityForm.description} onChange={(e) => setActivityForm(prev => ({...prev, description: e.target.value}))} rows={6} className="bg-stone-50 resize-none rounded-xl text-sm" />
+            <input type="text" value={activityForm.title} onChange={(e) => setActivityForm(prev => ({...prev, title: e.target.value}))} placeholder="Título" className="w-full bg-mist border border-line rounded-xl p-3 text-sm" />
+            <Button onClick={handleGenerateAiInstructions} disabled={isGeneratingAi} className="w-full bg-mist text-pine-dark hover:bg-mist">{isGeneratingAi ? "Gerando..." : "Criar Instruções com IA"}</Button>
+            <Textarea value={activityForm.description} onChange={(e) => setActivityForm(prev => ({...prev, description: e.target.value}))} rows={6} className="bg-mist resize-none rounded-xl text-sm" />
               <Button 
                 onClick={() => { 
                   if(activityForm.title.trim()) {
@@ -1610,7 +1609,7 @@ export default function PatientDetail() {
                   }
                 }} 
                 disabled={createActivityMutation.isPending} 
-                className="w-full bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold"
+                className="w-full bg-pine hover:bg-pine-dark text-white font-semibold"
                 >
                 {createActivityMutation.isPending ? "Processando..." : "Atribuir ao Paciente"}
               </Button>  
@@ -1619,47 +1618,47 @@ export default function PatientDetail() {
       </Dialog>
 
       <Dialog open={isIrpfModalOpen} onOpenChange={setIsIrpfModalOpen}>
-        <DialogContent className="hide-default-close max-w-md w-[95vw] bg-white rounded-[2rem] p-6">
+        <DialogContent className="hide-default-close max-w-md w-[95vw] bg-white rounded-2xl p-6">
           <div className="flex justify-between items-center mb-4">
             <DialogTitle className="font-heading text-emerald-700 flex items-center gap-2"><Receipt size={20} /> Emissão de Recibo IRPF</DialogTitle>
             <button onClick={() => setIsIrpfModalOpen(false)}><X size={16}/></button>
           </div>
           <div className="space-y-4">
-            <Input type="number" placeholder="Valor Total Ex: 4250.00" value={irpfForm.total_amount} onChange={(e) => setIrpfForm(prev => ({...prev, total_amount: e.target.value}))} className="h-11 bg-stone-50" />
-            <Input type="text" placeholder="Nome do Pagador" value={irpfForm.payer_name} onChange={(e) => setIrpfForm(prev => ({...prev, payer_name: e.target.value}))} className="h-11 bg-stone-50" />
-            <Input type="text" placeholder="CPF do Pagador" value={irpfForm.payer_cpf} onChange={(e) => setIrpfForm(prev => ({...prev, payer_cpf: e.target.value}))} className="h-11 bg-stone-50" />
-            <Button onClick={() => generateIrpfMutation.mutate({ patient_id: id, year: irpfForm.year, total_amount: parseFloat(irpfForm.total_amount), payer_name: irpfForm.payer_name, payer_cpf: irpfForm.payer_cpf })} disabled={generateIrpfMutation.isPending} className="w-full bg-emerald-600 text-white h-11 rounded-xl">Gerar PDF Oficial</Button>
+            <Input type="number" placeholder="Valor Total Ex: 4250.00" value={irpfForm.total_amount} onChange={(e) => setIrpfForm(prev => ({...prev, total_amount: e.target.value}))} className="h-11 bg-mist" />
+            <Input type="text" placeholder="Nome do Pagador" value={irpfForm.payer_name} onChange={(e) => setIrpfForm(prev => ({...prev, payer_name: e.target.value}))} className="h-11 bg-mist" />
+            <Input type="text" placeholder="CPF do Pagador" value={irpfForm.payer_cpf} onChange={(e) => setIrpfForm(prev => ({...prev, payer_cpf: e.target.value}))} className="h-11 bg-mist" />
+            <Button onClick={() => generateIrpfMutation.mutate({ patient_id: id, year: irpfForm.year, total_amount: parseFloat(irpfForm.total_amount), payer_name: irpfForm.payer_name, payer_cpf: irpfForm.payer_cpf })} disabled={generateIrpfMutation.isPending} className="w-full bg-pine hover:bg-pine-dark text-white min-h-[44px] rounded-xl">Gerar PDF Oficial</Button>
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isProtocolFillModalOpen} onOpenChange={setIsProtocolFillModalOpen}>
-        <DialogContent className="hide-default-close max-w-xl w-[95vw] bg-white rounded-[2rem] p-6 max-h-[85vh] overflow-y-auto custom-scrollbar">
-          <div className="flex justify-between items-center mb-4 border-b border-stone-100 pb-4">
-            <DialogTitle className="font-heading flex items-center gap-2 text-stone-800"><ClipboardEdit size={20} className="text-[#D46F54]" /> Preencher Manualmente</DialogTitle>
-            <button onClick={() => setIsProtocolFillModalOpen(false)} className="text-stone-400 hover:text-rose-500"><X size={20}/></button>
+        <DialogContent className="hide-default-close max-w-xl w-[95vw] bg-white rounded-2xl p-6 max-h-[85vh] overflow-y-auto">
+          <div className="flex justify-between items-center mb-4 border-b border-line pb-4">
+            <DialogTitle className="font-heading flex items-center gap-2 text-ink"><ClipboardEdit size={20} className="text-pine" /> Preenchermente</DialogTitle>
+            <button onClick={() => setIsProtocolFillModalOpen(false)} className="text-ink-soft hover:text-rose-500"><X size={20}/></button>
           </div>
           
           <div className="space-y-6 mt-4">
             {activeProtocolKey === 'capeV' ? (
               <div className="space-y-6">
-                <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 text-sm text-blue-800 flex gap-3">
-                  <Mic className="shrink-0 text-blue-600" size={24} />
+                <div className="bg-mist p-4 rounded-xl border border-sage text-sm text-ink flex gap-3">
+                  <Mic className="shrink-0 text-pine" size={24} />
                   <div><strong>Avaliação Perceptivo-Auditiva</strong><br/>Escute a voz do paciente e avalie os atributos vocais (0 = Normal, 100 = Desvio Severo).</div>
                 </div>
 
-                <div className="space-y-5 bg-white p-5 border border-stone-200 rounded-xl shadow-sm">
+                <div className="space-y-5 bg-white p-5 border border-line rounded-xl">
                   {[
-                    { key: 'gg', label: 'Grau Geral (GG)', color: 'accent-[#D46F54]' }, { key: 'rug', label: 'Rugosidade (R)', color: 'accent-rose-500' },
+                    { key: 'gg', label: 'Grau Geral (GG)', color: 'accent-pine' }, { key: 'rug', label: 'Rugosidade (R)', color: 'accent-rose-500' },
                     { key: 'sop', label: 'Soprosidade (S)', color: 'accent-sky-500' }, { key: 'ten', label: 'Tensão (T)', color: 'accent-amber-500' },
-                    { key: 'pit', label: 'Pitch (P)', color: 'accent-purple-500' }, { key: 'lou', label: 'Loudness (L)', color: 'accent-emerald-500' }
+                    { key: 'pit', label: 'Pitch (P)', color: 'accent-coral' }, { key: 'lou', label: 'Loudness (L)', color: 'accent-emerald-500' }
                   ].map(param => (
                     <div key={param.key}>
                       <div className="flex justify-between items-end mb-2">
-                        <label className="text-sm font-bold text-stone-700">{param.label}</label>
-                        <span className="text-xs font-bold px-2 py-1 bg-stone-100 rounded text-stone-600">{protocolAnswers[param.key] || 0}</span>
+                        <label className="text-sm font-semibold text-ink">{param.label}</label>
+                        <span className="text-xs font-semibold px-2 py-1 bg-mist rounded text-ink-soft">{protocolAnswers[param.key] || 0}</span>
                       </div>
-                      <input type="range" min="0" max="100" value={protocolAnswers[param.key] || 0} onChange={(e) => setProtocolAnswers(prev => ({...prev, [param.key]: parseInt(e.target.value)}))} className={`w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer ${param.color}`} />
+                      <input type="range" min="0" max="100" value={protocolAnswers[param.key] || 0} onChange={(e) => setProtocolAnswers(prev => ({...prev, [param.key]: parseInt(e.target.value)}))} className={`w-full h-2 bg-sage rounded-lg appearance-none cursor-pointer ${param.color}`} />
                     </div>
                   ))}
                 </div>
@@ -1671,11 +1670,11 @@ export default function PatientDetail() {
                   const opcoesDeNota = activeProtocolKey === 'qvv' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
                   const answerKey = `q${idx + 1}`; 
                   return (
-                    <div key={idx} className="bg-stone-50 p-4 rounded-xl border border-stone-100">
-                      <label className="text-sm font-bold text-stone-700 block mb-3">{idx + 1}. {q.text}</label>
+                    <div key={idx} className="bg-mist p-4 rounded-xl border border-line">
+                      <label className="text-sm font-semibold text-ink block mb-3">{idx + 1}. {q.text}</label>
                       <div className="flex gap-1 sm:gap-2">
                         {opcoesDeNota.map(val => (
-                          <button key={val} onClick={() => setProtocolAnswers(prev => ({...prev, [answerKey]: val}))} className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-colors ${protocolAnswers[answerKey] === val ? 'bg-[#D46F54] text-white border-[#D46F54]' : 'bg-white border-stone-200 text-stone-500 hover:bg-stone-100'}`}>
+                          <button key={val} onClick={() => setProtocolAnswers(prev => ({...prev, [answerKey]: val}))} className={`flex-1 py-2 rounded-lg text-sm font-semibold border transition-colors ${protocolAnswers[answerKey] === val ? 'bg-pine text-white border-pine' : 'bg-white border-line text-ink-soft hover:bg-mist'}`}>
                             {val}
                           </button>
                         ))}
@@ -1685,9 +1684,9 @@ export default function PatientDetail() {
                 })}
               </div>
             )}
-            <div className="pt-4 border-t border-stone-100 flex justify-end">
-              <Button onClick={handleSaveProtocol} disabled={isAiAnalyzingProtocol || saveProtocolMutation.isPending} className="bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold w-full sm:w-auto">
-                {(isAiAnalyzingProtocol || saveProtocolMutation.isPending) ? <Activity size={16} className="mr-2 animate-spin" /> : <BrainCircuit size={16} className="mr-2" />} Salvar e Analisar com IA
+            <div className="pt-4 border-t border-line flex justify-end">
+              <Button onClick={handleSaveProtocol} disabled={isAiAnalyzingProtocol || saveProtocolMutation.isPending} className="bg-pine hover:bg-pine-dark text-white font-semibold w-full sm:w-auto">
+                {(isAiAnalyzingProtocol || saveProtocolMutation.isPending) ? <Activity size={16} className="mr-2 animate-spin" /> : <Save size={16} className="mr-2" aria-hidden="true" />} Salvar e analisar com IA
               </Button>
             </div>
           </div>
@@ -1697,21 +1696,21 @@ export default function PatientDetail() {
 {/* MODAL 1: COMPARADOR MATEMÁTICO COMPLETO */}
 {/* ========================================== */}
 <Dialog open={compareModalOpen} onOpenChange={setCompareModalOpen}>
-  <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-[#F8FAFC] rounded-3xl p-6 md:p-8">
+  <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-[#EEF3F0] rounded-2xl p-6 md:p-8">
     <DialogHeader className="mb-4">
-      <DialogTitle className="text-2xl font-black text-stone-800 flex items-center gap-2">
-        <Activity className="text-[#D46F54]" /> Relatório de Evolução Clínica
+      <DialogTitle className="text-2xl font-semibold text-ink flex items-center gap-2">
+        <Activity className="text-pine" /> Relatório de Evolução Clínica
       </DialogTitle>
-      <DialogDescription className="text-stone-500">
+      <DialogDescription className="text-ink-soft">
         Comparando a avaliação base ({compareData?.date_old}) com a atual ({compareData?.date_new}).
       </DialogDescription>
     </DialogHeader>
 
     {compareData && (
       <div className="space-y-4">
-        <div className="border border-stone-200 rounded-2xl overflow-hidden shadow-sm bg-white">
+        <div className="border border-line rounded-2xl overflow-hidden bg-white">
           <table className="w-full text-sm text-left">
-            <thead className="bg-stone-50 text-stone-600 uppercase text-[10px] font-bold tracking-wider">
+            <thead className="bg-mist text-ink-soft uppercase text-xs font-medium tracking-wide">
               <tr>
                 <th className="px-6 py-4">Parâmetro Acústico</th>
                 <th className="px-6 py-4 text-center">Início ({compareData.date_old})</th>
@@ -1719,7 +1718,7 @@ export default function PatientDetail() {
                 <th className="px-6 py-4 text-right">Evolução (%)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody className="divide-y divide-line">
               {[
                 { id: 'duracao', label: 'Duração', unit: 's' },
                 { id: 'f0', label: 'F0 Médio', unit: 'Hz' },
@@ -1737,23 +1736,23 @@ export default function PatientDetail() {
                 const evolucao = compareData.evolution[metric.id];
                 
                 // Lógica de Cores Premium
-                let colorClass = 'text-stone-500 bg-stone-50 border-stone-200';
+                let colorClass = 'text-ink-soft bg-mist border-line';
                 if (evolucao?.status === 'melhora') colorClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
                 if (evolucao?.status === 'piora') colorClass = 'text-rose-700 bg-rose-50 border-rose-200';
 
                 return (
-                  <tr key={metric.id} className="hover:bg-stone-50/50 transition-colors">
-                    <td className="px-6 py-4 font-bold text-stone-700 uppercase text-xs">
+                  <tr key={metric.id} className="hover:bg-mist/50 transition-colors">
+                    <td className="px-6 py-4 font-medium text-ink uppercase text-xs">
                       {metric.label}
                     </td>
-                    <td className="px-6 py-4 text-center text-stone-600">
-                      {compareData.metrics_old[metric.id]} <span className="text-[10px] text-stone-400 font-normal">{metric.unit}</span>
+                    <td className="px-6 py-4 text-center text-ink-soft">
+                      {compareData.metrics_old[metric.id]} <span className="text-xs text-ink-soft font-normal">{metric.unit}</span>
                     </td>
-                    <td className="px-6 py-4 text-center font-bold text-stone-900">
-                      {compareData.metrics_new[metric.id]} <span className="text-[10px] text-stone-400 font-normal">{metric.unit}</span>
+                    <td className="px-6 py-4 text-center font-semibold text-ink">
+                      {compareData.metrics_new[metric.id]} <span className="text-xs text-ink-soft font-normal">{metric.unit}</span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <span className={`inline-flex items-center justify-center px-3 py-1.5 rounded-lg border font-bold text-[10px] tracking-wide ${colorClass}`}>
+                      <span className={`inline-flex items-center justify-center px-3 py-1.5 rounded-lg border font-semibold text-xs tracking-wide ${colorClass}`}>
                         {evolucao?.percentual} ({evolucao?.status.toUpperCase()})
                       </span>
                     </td>
@@ -1764,9 +1763,9 @@ export default function PatientDetail() {
           </table>
         </div>
         
-        <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-xl flex items-start gap-3 mt-4">
-          <Info size={18} className="text-blue-500 mt-0.5 shrink-0" />
-          <p className="text-xs text-blue-700/80 leading-relaxed font-medium">
+        <div className="bg-mist border border-sage p-4 rounded-xl flex items-start gap-3 mt-4">
+          <Info size={18} className="text-pine mt-0.5 shrink-0" />
+          <p className="text-xs text-pine-dark/80 leading-relaxed font-medium">
             *Atenção: Quedas nos índices de Jitter, Shimmer e NHR representam estabilidade fonatória (Melhora). O comportamento de F0, F1, F2 e Intensidade varia conforme o objetivo terapêutico estabelecido pelo profissional.
           </p>
         </div>
@@ -1779,30 +1778,30 @@ export default function PatientDetail() {
       {/* MODAL 3: VISUALIZAR PROTOCOLO PREENCHIDO   */}
       {/* ========================================== */}
       <Dialog open={isProtocolViewModalOpen} onOpenChange={setIsProtocolViewModalOpen}>
-        <DialogContent className="max-w-xl w-[95vw] max-h-[85vh] overflow-y-auto bg-white rounded-3xl p-6">
+        <DialogContent className="max-w-xl w-[95vw] max-h-[85vh] overflow-y-auto bg-white rounded-2xl p-6">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl text-stone-800">
+            <DialogTitle className="font-heading text-xl text-ink">
               {protocolNames[activeProtocolKey] || "Detalhes do Protocolo"}
             </DialogTitle>
           </DialogHeader>
           {activeProtocolKey && protocolsState[activeProtocolKey] && (
             <div className="space-y-4 mt-2">
               <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
-                <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider mb-1">
+                <p className="text-xs font-medium text-emerald-700 uppercase tracking-wide mb-1">
                   Data: {protocolsState[activeProtocolKey].date} • Escore Total: {protocolsState[activeProtocolKey].score}
                 </p>
-                <p className="text-sm text-stone-700 font-medium">{protocolsState[activeProtocolKey].summary}</p>
+                <p className="text-sm text-ink font-medium">{protocolsState[activeProtocolKey].summary}</p>
                 {protocolsState[activeProtocolKey].tip && (
-                  <p className="text-xs text-emerald-800 font-bold mt-2 pt-2 border-t border-emerald-200/60">
-                    💡 {protocolsState[activeProtocolKey].tip}
+                  <p className="text-xs text-emerald-800 font-semibold mt-2 pt-2 border-t border-emerald-200/60">
+                    <Lightbulb size={14} className="inline mr-1 -mt-0.5" aria-hidden="true" /> {protocolsState[activeProtocolKey].tip}
                   </p>
                 )}
               </div>
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                 {Object.entries(protocolsState[activeProtocolKey].answers || {}).map(([k, v]) => (
-                  <div key={k} className="flex justify-between items-center text-xs bg-stone-50 p-3 rounded-xl border border-stone-100">
-                    <span className="font-bold text-stone-600 uppercase">{k}</span>
-                    <span className="font-bold text-[#D46F54] bg-white px-2.5 py-1 rounded border border-stone-200">Nota: {v}</span>
+                  <div key={k} className="flex justify-between items-center text-xs bg-mist p-3 rounded-xl border border-line">
+                    <span className="font-medium text-ink-soft uppercase">{k}</span>
+                    <span className="font-semibold text-pine bg-white px-2.5 py-1 rounded border border-line">Nota: {v}</span>
                   </div>
                 ))}
               </div>
@@ -1815,12 +1814,12 @@ export default function PatientDetail() {
       {/* MODAL 4: CONFIRMAR RESET DE PROTOCOLO      */}
       {/* ========================================== */}
       <Dialog open={!!protocolToReset} onOpenChange={(open) => !open && setProtocolToReset(null)}>
-        <DialogContent className="max-w-sm bg-white rounded-3xl p-6 text-center">
-          <DialogTitle className="font-heading text-lg text-stone-800 mb-2">Refazer Protocolo?</DialogTitle>
-          <p className="text-xs text-stone-500 mb-6">Isso apagará as respostas atuais de <b>{protocolNames[protocolToReset]}</b> para que você possa aplicar novamente.</p>
+        <DialogContent className="max-w-sm bg-white rounded-2xl p-6 text-center">
+          <DialogTitle className="font-heading text-lg text-ink mb-2">Refazer Protocolo?</DialogTitle>
+          <p className="text-xs text-ink-soft mb-6">Isso apagará as respostas atuais de <b>{protocolNames[protocolToReset]}</b> para que você possa aplicar novamente.</p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => setProtocolToReset(null)} className="flex-1 rounded-xl">Cancelar</Button>
-            <Button onClick={() => resetProtocolMutation.mutate(protocolToReset)} disabled={resetProtocolMutation.isPending} className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl">
+            <Button onClick={() => resetProtocolMutation.mutate(protocolToReset)} disabled={resetProtocolMutation.isPending} className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl">
               {resetProtocolMutation.isPending ? "Apagando..." : "Confirmar"}
             </Button>
           </div>
@@ -1844,12 +1843,12 @@ export default function PatientDetail() {
       {/* MODAL 6: CONFIRMAR EXCLUSÃO DE RELATÓRIO   */}
       {/* ========================================== */}
       <Dialog open={!!reportToDelete} onOpenChange={(open) => !open && setReportToDelete(null)}>
-        <DialogContent className="max-w-sm bg-white rounded-3xl p-6 text-center">
-          <DialogTitle className="font-heading text-lg text-stone-800 mb-2">Excluir Relatório?</DialogTitle>
-          <p className="text-xs text-stone-500 mb-6">Deseja realmente mover <b>{reportToDelete?.title}</b> para a lixeira?</p>
+        <DialogContent className="max-w-sm bg-white rounded-2xl p-6 text-center">
+          <DialogTitle className="font-heading text-lg text-ink mb-2">Excluir Relatório?</DialogTitle>
+          <p className="text-xs text-ink-soft mb-6">Deseja realmente mover <b>{reportToDelete?.title}</b> para a lixeira?</p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => setReportToDelete(null)} className="flex-1 rounded-xl">Cancelar</Button>
-            <Button onClick={() => deleteReportMutation.mutate(reportToDelete.report_id || reportToDelete.id)} disabled={deleteReportMutation.isPending} className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl">
+            <Button onClick={() => deleteReportMutation.mutate(reportToDelete.report_id || reportToDelete.id)} disabled={deleteReportMutation.isPending} className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl">
               Excluir
             </Button>
           </div>
@@ -1860,17 +1859,17 @@ export default function PatientDetail() {
       {/* MODAL 7: RASCUNHAR MENSAGEM WHATSAPP (IA)  */}
       {/* ========================================== */}
       <Dialog open={msgOpen} onOpenChange={setMsgOpen}>
-        <DialogContent className="max-w-md w-[95vw] bg-white rounded-3xl p-6">
+        <DialogContent className="max-w-md w-[95vw] bg-white rounded-2xl p-6">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl text-stone-800 flex items-center gap-2">
-              <MessageSquare size={20} className="text-[#D46F54]" /> Comunicação Inteligente
+            <DialogTitle className="font-heading text-xl text-ink flex items-center gap-2">
+              <MessageSquare size={20} className="text-pine" /> Mensagem para o paciente
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 mt-2">
             <div>
-              <label className="text-xs font-bold text-stone-600 mb-1 block">Objetivo do Contato</label>
+              <label className="text-xs font-semibold text-ink-soft mb-1 block">Objetivo do Contato</label>
               <Select value={msgType} onValueChange={setMsgType}>
-                <SelectTrigger className="bg-stone-50 h-11"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="bg-mist h-11"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="lembrete">Lembrete de Treino Vocal</SelectItem>
                   <SelectItem value="retorno">Acompanhamento Pós-Sessão</SelectItem>
@@ -1878,18 +1877,18 @@ export default function PatientDetail() {
                 </SelectContent>
               </Select>
             </div>
-            <Button onClick={handleDraftWhatsApp} disabled={isAiDraftingMsg} variant="outline" className="w-full border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 font-bold rounded-xl h-10">
-              <Sparkles size={15} className="mr-2" /> {isAiDraftingMsg ? "Escrevendo..." : "Gerar Mensagem com IA"}
+            <Button onClick={handleDraftWhatsApp} disabled={isAiDraftingMsg} variant="outline" className="w-full border-sage bg-mist/50 text-pine-dark hover:bg-mist font-semibold rounded-xl h-10">
+              <PenTool size={15} className="mr-2" aria-hidden="true" /> {isAiDraftingMsg ? "Escrevendo..." : "Gerar Mensagem com IA"}
             </Button>
             <Textarea
               rows={5}
               value={whatsappMsg}
               onChange={(e) => setWhatsappMsg(e.target.value)}
               placeholder="Clique acima para gerar ou escreva sua mensagem..."
-              className="bg-stone-50 text-sm rounded-xl resize-none"
+              className="bg-mist text-sm rounded-xl resize-none"
             />
             <div className="flex gap-2">
-              <Button variant="outline" onClick={copyWhatsAppMsg} disabled={!whatsappMsg} className="flex-1 rounded-xl font-bold">
+              <Button variant="outline" onClick={copyWhatsAppMsg} disabled={!whatsappMsg} className="flex-1 rounded-xl font-semibold">
                 Copiar Texto
               </Button>
               <Button
@@ -1899,7 +1898,7 @@ export default function PatientDetail() {
                   if (cleanPhone) window.open(`https://wa.me/55${cleanPhone}?text=${encodeURIComponent(whatsappMsg)}`, "_blank");
                   else copyWhatsAppMsg();
                 }}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold"
+                className="flex-1 bg-pine hover:bg-pine-dark text-white rounded-xl font-semibold"
               >
                 Abrir WhatsApp
               </Button>
@@ -1913,12 +1912,12 @@ export default function PatientDetail() {
 {/* MODAL 2: LAUDO ACÚSTICO COMPLETO PREMIUM   */}
 {/* ========================================== */}
 <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-  <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto bg-[#F8FAFC] rounded-3xl p-6 md:p-8">
+  <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto bg-[#EEF3F0] rounded-2xl p-6 md:p-8">
     <DialogHeader className="mb-6">
-      <DialogTitle className="text-2xl font-black flex items-center gap-2 text-stone-800">
-        <Activity className="text-[#D46F54]" /> Laudo de Extração Acústica Bruta (MDVP)
+      <DialogTitle className="text-2xl font-semibold flex items-center gap-2 text-ink">
+        <Activity className="text-pine" /> Laudo de Extração Acústica Bruta (MDVP)
       </DialogTitle>
-      <DialogDescription className="text-stone-500">
+      <DialogDescription className="text-ink-soft">
         Processado pelo Voice Lab em: {selectedDetail?.date}
       </DialogDescription>
     </DialogHeader>
@@ -1969,41 +1968,41 @@ export default function PatientDetail() {
         <div className="space-y-6">
           
           {/* BLOCO 1: SEMÁFORO ENXUTO (Apenas 5 Cards) */}
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200">
-            <h3 className="font-bold text-stone-800 mb-5 flex items-center gap-2 border-b border-stone-100 pb-3">
-              <Target size={18} className="text-[#D46F54]"/> Indicadores Clínicos Principais (Semáforo)
+          <div className="bg-white p-6 rounded-2xl border border-line">
+            <h3 className="font-semibold text-ink mb-5 flex items-center gap-2 border-b border-line pb-3">
+              <Target size={18} className="text-pine"/> Indicadores Clínicos Principais (Semáforo)
             </h3>
 
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {vitalMetrics.map((m, idx) => (
-                <div key={idx} className={`p-4 rounded-xl border relative group transition-all ${m.alert ? 'border-red-200 bg-red-50/40' : 'border-stone-200 bg-white'}`}>
+                <div key={idx} className={`p-4 rounded-xl border relative group transition-all ${m.alert ? 'border-red-200 bg-red-50/40' : 'border-line bg-white'}`}>
                   
                   {/* Tooltip Hover (Ponto de Interrogação) */}
                   <div className="flex justify-between items-start mb-1 cursor-help">
                     <div className="flex items-center gap-1">
-                      <p className={`text-[10px] font-bold uppercase tracking-wider ${m.alert ? 'text-red-600' : 'text-stone-500'}`}>
+                      <p className={`text-xs font-medium uppercase tracking-wide ${m.alert ? 'text-red-600' : 'text-ink-soft'}`}>
                         {m.label}
                       </p>
-                      <HelpCircle size={12} className="text-stone-300 hover:text-[#D46F54] transition-colors" />
+                      <HelpCircle size={12} className="text-ink-soft hover:text-pine transition-colors" />
                     </div>
                     {m.alert && <AlertCircle size={14} className="text-red-500" />}
                     
                     {/* Balãozinho Mágico do Tailwind (Aparece no Hover) */}
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-stone-900 text-white text-[10px] leading-relaxed p-2.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl font-medium">
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-ink text-white text-xs leading-relaxed p-2.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 font-medium">
                       {m.desc}
                       {/* Triângulo apontando pra baixo */}
                       <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-stone-900"></div>
                     </div>
                   </div>
 
-                  <p className={`text-2xl font-black mt-2 ${m.alert ? 'text-red-700' : 'text-stone-800'}`}>
-                    {m.value} <span className="text-xs font-normal text-stone-500">{m.unit}</span>
+                  <p className={`text-2xl font-semibold mt-2 ${m.alert ? 'text-red-700' : 'text-ink'}`}>
+                    {m.value} <span className="text-xs font-normal text-ink-soft">{m.unit}</span>
                   </p>
                 </div>
               ))}
             </div>
             
-            <p className="text-[11px] text-stone-400 mt-5 flex items-center gap-1.5 font-medium uppercase">
+            <p className="text-xs text-ink-soft mt-5 flex items-center gap-1.5 font-medium uppercase">
                <Info size={14}/> Verde = Dentro do padrão | Vermelho = Atenção/Alterado (Baseado em normas clínicas)
             </p>
           </div>
@@ -2012,73 +2011,73 @@ export default function PatientDetail() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
             {/* Gráfico 1: Diagrama de Desvio Fonatório (DDF) */}
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200 h-full">
+            <div className="bg-white p-6 rounded-2xl border border-line h-full">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="font-bold text-stone-800 flex items-center gap-2">
+                <h3 className="font-semibold text-ink flex items-center gap-2">
                   <Activity size={18} className="text-emerald-500"/> Diagrama de Desvio Fonatório
                 </h3>
-                <span className="bg-stone-100 text-stone-500 text-[10px] font-bold px-3 py-1 rounded-md">JITTER X SHIMMER</span>
+                <span className="bg-mist text-ink-soft text-xs font-semibold px-3 py-1 rounded-md">JITTER X SHIMMER</span>
               </div>
               
               <div className="flex justify-center items-center py-6">
-                <div className="relative w-full max-w-[280px] aspect-square border-l-2 border-b-2 border-stone-300">
-                  <div className="absolute w-full h-1/3 border-b border-dashed border-stone-200 top-0"></div>
-                  <div className="absolute w-full h-1/3 border-b border-dashed border-stone-200 top-1/3"></div>
-                  <div className="absolute h-full w-1/4 border-r border-dashed border-stone-200 left-0"></div>
-                  <div className="absolute h-full w-1/4 border-r border-dashed border-stone-200 left-1/4"></div>
-                  <div className="absolute h-full w-1/4 border-r border-dashed border-stone-200 left-2/4"></div>
+                <div className="relative w-full max-w-[280px] aspect-square border-l-2 border-b-2 border-line">
+                  <div className="absolute w-full h-1/3 border-b border-dashed border-line top-0"></div>
+                  <div className="absolute w-full h-1/3 border-b border-dashed border-line top-1/3"></div>
+                  <div className="absolute h-full w-1/4 border-r border-dashed border-line left-0"></div>
+                  <div className="absolute h-full w-1/4 border-r border-dashed border-line left-1/4"></div>
+                  <div className="absolute h-full w-1/4 border-r border-dashed border-line left-2/4"></div>
                   
                   {/* Zona Segura Verde (Valores Normais) */}
                   <div className="absolute bottom-0 left-0 bg-emerald-100/60 border-r border-t border-emerald-200" style={{ width: '25%', height: '26.6%' }}></div>
                   
                   {/* Ponto do Paciente */}
                   <div 
-                    className="absolute w-3.5 h-3.5 bg-[#D46F54] rounded-full shadow-md border-2 border-white z-10 transition-all duration-1000 animate-pulse"
+                    className="absolute w-3.5 h-3.5 bg-pine rounded-full border-2 border-white z-10 transition-all duration-1000 animate-pulse"
                     style={{ left: `${dotX}%`, bottom: `${dotY}%`, transform: 'translate(-50%, 50%)' }}
                   ></div>
 
-                  <p className="absolute -left-12 top-1/2 -rotate-90 text-xs text-stone-500 font-medium tracking-wide">Shimmer (Soprosidade)</p>
-                  <p className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-xs text-stone-500 font-medium tracking-wide">Jitter (Rugosidade)</p>
+                  <p className="absolute -left-12 top-1/2 -rotate-90 text-xs text-ink-soft font-medium tracking-wide">Shimmer (Soprosidade)</p>
+                  <p className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-xs text-ink-soft font-medium tracking-wide">Jitter (Rugosidade)</p>
                   
-                  <span className="absolute -bottom-5 left-0 text-[10px] text-stone-400">0</span>
-                  <span className="absolute -bottom-5 left-[25%] text-[10px] text-stone-400">1.0</span>
-                  <span className="absolute -bottom-5 right-0 text-[10px] text-stone-400">4.0</span>
-                  <span className="absolute -left-5 bottom-0 text-[10px] text-stone-400">0</span>
-                  <span className="absolute -left-7 bottom-[26.6%] text-[10px] text-stone-400">3.8</span>
-                  <span className="absolute -left-6 top-0 text-[10px] text-stone-400">15.0</span>
+                  <span className="absolute -bottom-5 left-0 text-xs text-ink-soft">0</span>
+                  <span className="absolute -bottom-5 left-[25%] text-xs text-ink-soft">1.0</span>
+                  <span className="absolute -bottom-5 right-0 text-xs text-ink-soft">4.0</span>
+                  <span className="absolute -left-5 bottom-0 text-xs text-ink-soft">0</span>
+                  <span className="absolute -left-7 bottom-[26.6%] text-xs text-ink-soft">3.8</span>
+                  <span className="absolute -left-6 top-0 text-xs text-ink-soft">15.0</span>
                 </div>
               </div>
             </div>
 
             {/* TABELA DE MÉTRICAS SECUNDÁRIAS (Substituindo o Fonetograma vazio) */}
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-stone-200 flex flex-col h-full">
-              <h3 className="font-bold text-stone-800 mb-1 flex items-center gap-2 border-b border-stone-100 pb-3">
-                <Table2 size={18} className="text-stone-500"/> Parâmetros Articulatórios e Auxiliares
+            <div className="bg-white p-6 rounded-2xl border border-line flex flex-col h-full">
+              <h3 className="font-semibold text-ink mb-1 flex items-center gap-2 border-b border-line pb-3">
+                <Table2 size={18} className="text-ink-soft"/> Parâmetros Articulatórios e Auxiliares
               </h3>
               
               <div className="flex-1 mt-2 overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="text-[10px] uppercase font-bold text-stone-400 bg-stone-50">
+                  <thead className="text-xs uppercase font-medium text-ink-soft bg-mist">
                     <tr>
                       <th className="py-3 px-4 rounded-l-lg">Métrica</th>
                       <th className="py-3 px-4">Info</th>
                       <th className="py-3 px-4 rounded-r-lg text-right">Valor</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100">
+                  <tbody className="divide-y divide-line">
                     {secondaryMetrics.map((m, idx) => (
-                      <tr key={idx} className="hover:bg-stone-50/50 transition-colors group cursor-help">
-                        <td className="py-3 px-4 font-bold text-stone-600 text-xs">{m.label}</td>
+                      <tr key={idx} className="hover:bg-mist/50 transition-colors group cursor-help">
+                        <td className="py-3 px-4 font-semibold text-ink-soft text-xs">{m.label}</td>
                         <td className="py-3 px-2">
                           <div className="relative flex items-center">
-                            <HelpCircle size={14} className="text-stone-300 hover:text-blue-500 transition-colors" />
-                            <div className="absolute bottom-full left-0 mb-2 w-48 bg-stone-900 text-white text-[10px] leading-relaxed p-2.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl">
+                            <HelpCircle size={14} className="text-ink-soft hover:text-pine transition-colors" />
+                            <div className="absolute bottom-full left-0 mb-2 w-48 bg-ink text-white text-xs leading-relaxed p-2.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
                               {m.desc}
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-stone-800 font-semibold text-right">
-                          {m.value} <span className="font-normal text-stone-400 text-xs">{m.unit}</span>
+                        <td className="py-3 px-4 text-ink font-semibold text-right">
+                          {m.value} <span className="font-normal text-ink-soft text-xs">{m.unit}</span>
                         </td>
                       </tr>
                     ))}

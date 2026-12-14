@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Building2, Mail, Lock, Activity, ShieldAlert, Sparkles, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, Activity, ShieldAlert, ArrowLeft } from 'lucide-react';
+
+import { TickMark } from "@/components/TickMark";
+
 import api, { googleLoginUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { VERSION_LABEL } from "@/constants/version";
@@ -89,20 +92,13 @@ export default function Login() {
 
 
   return (
-    <div className="min-h-screen bg-[#F3E7E4] flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-stone-200 animate-in zoom-in-95 duration-500">
+    <div className="min-h-screen bg-mist flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden border border-line">
         
-        <div className="bg-[#D46F54] p-8 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full bg-white opacity-5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none"></div>
-          
-          <div 
-            className="inline-block cursor-default" 
-          >
-            <Building2 size={48} className="text-white mx-auto mb-4 relative z-10 drop-shadow-md hover:scale-105 transition-transform" />
-          </div>
-          
-          <h1 className="text-2xl font-heading font-bold text-white relative z-10">VoxIntelligence</h1>
-          <p className="text-rose-100 text-sm mt-2 relative z-10">Acesso Restrito ao Sistema</p>
+        <div className="bg-ink p-8 text-center">
+          <div className="w-12 h-12 rounded-xl bg-pine text-white flex items-center justify-center mx-auto mb-4"><TickMark size={28} variant="light" /></div>
+          <h1 className="text-2xl font-heading font-bold text-white">VoxIntelligence</h1>
+          <p className="text-sage text-sm mt-2">Acesso restrito ao sistema</p>
         </div>
 
         <div className="p-8">
@@ -112,44 +108,44 @@ export default function Login() {
             onClick={handleGoogleLogin} 
             disabled={isGoogleLoading || isLoading || googleEnabled !== true} 
             variant="outline" 
-            className="w-full h-12 border-stone-300 text-stone-700 font-bold rounded-xl mb-6 hover:bg-stone-50 shadow-sm"
+            className="w-full h-12 border-line text-ink font-bold rounded-xl mb-6 hover:bg-mist shadow-sm"
           >
             {isGoogleLoading ? <Activity className="animate-spin mr-2" size={18} /> : <GoogleIcon />}
             {googleEnabled === false ? "Google em breve — use e-mail/senha" : "Entrar com o Google (Médico)"}
           </Button>
 
           <div className="flex items-center gap-3 mb-6">
-            <div className="flex-1 h-px bg-stone-200"></div>
-            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Ou acesso para equipe</span>
-            <div className="flex-1 h-px bg-stone-200"></div>
+            <div className="flex-1 h-px bg-sage"></div>
+            <span className="text-xs font-bold text-ink-soft">Ou acesso para equipe</span>
+            <div className="flex-1 h-px bg-sage"></div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 flex items-center gap-1"><Mail size={14}/> E-mail</Label>
-              <Input required type="email" placeholder="recepcao@clinica.com" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="h-11 bg-stone-50" />
+              <Label htmlFor="login-email" className="text-sm font-bold text-ink mb-1.5 flex items-center gap-1"><Mail size={14} aria-hidden="true"/> E-mail</Label>
+              <Input id="login-email" autoComplete="email" required type="email" placeholder="recepcao@clinica.com" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="h-11 bg-mist" />
             </div>
             
             <div>
-              <Label className="text-xs font-bold text-stone-500 mb-1.5 flex items-center gap-1"><Lock size={14}/> Senha</Label>
-              <Input required type="password" placeholder="••••••••" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} className="h-11 bg-stone-50" />
+              <Label htmlFor="login-password" className="text-sm font-bold text-ink mb-1.5 flex items-center gap-1"><Lock size={14} aria-hidden="true"/> Senha</Label>
+              <Input id="login-password" autoComplete="current-password" required type="password" placeholder="••••••••" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} className="h-11 bg-mist" />
             </div>
 
-            <Button type="submit" disabled={isLoading || isGoogleLoading} className="w-full h-11 bg-stone-900 hover:bg-black text-white font-bold rounded-xl mt-2 shadow-md transition-transform hover:scale-[1.01]">
+            <Button type="submit" disabled={isLoading || isGoogleLoading} className="w-full h-11 bg-pine hover:bg-pine-dark text-white font-bold rounded-xl mt-2">
               {isLoading ? <Activity className="animate-spin mr-2" size={18} /> : "Entrar como Equipe"}
             </Button>
 
             <div className="text-right">
-              <Link to="/forgot-password" className="text-xs font-bold text-stone-400 hover:text-[#D46F54] transition-colors">
+              <Link to="/forgot-password" className="text-sm font-bold text-pine hover:text-pine-dark transition-colors">
                 Esqueci minha senha
               </Link>
             </div>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-stone-100 bg-stone-50 -mx-8 -mb-8 p-8 flex flex-col items-center text-center">
-             <h4 className="text-xs font-bold text-stone-800 mb-2 flex items-center gap-1"><Sparkles size={14} className="text-[#D46F54]"/> Nova Clínica?</h4>
-             <p className="text-[11px] text-stone-500 mb-4 leading-relaxed max-w-[250px]">O VoxIntelligence opera no modelo SaaS (Software as a Service) por assinatura mensal.</p>
-             <Button variant="outline" onClick={handleRegisterClick} className="w-full h-10 border-stone-200 text-stone-400 bg-white cursor-not-allowed flex items-center justify-center gap-2 text-xs font-bold hover:bg-stone-50">
+          <div className="mt-8 pt-6 border-t border-line bg-mist -mx-8 -mb-8 p-8 flex flex-col items-center text-center">
+             <h4 className="text-sm font-bold text-ink mb-2">Nova clínica?</h4>
+             <p className="text-sm text-ink-soft mb-4 leading-relaxed max-w-[280px]">O VoxIntelligence opera no modelo SaaS (Software as a Service) por assinatura mensal.</p>
+             <Button variant="outline" onClick={handleRegisterClick} className="w-full h-10 border-line text-ink-soft bg-white cursor-not-allowed flex items-center justify-center gap-2 text-sm font-bold hover:bg-mist">
                 <ShieldAlert size={14}/> Criar Conta da Clínica (Bloqueado)
              </Button>
           </div>
@@ -158,8 +154,8 @@ export default function Login() {
       </div>
       
       <div className="mt-8 text-center">
-         <Link to="/" className="text-xs font-bold text-stone-400 hover:text-[#D46F54] transition-colors flex items-center gap-1 justify-center"><ArrowLeft size={14}/> Voltar para a página inicial</Link>
-         <p className="text-[11px] font-bold text-stone-400 mt-3">{VERSION_LABEL}</p>
+         <Link to="/" className="text-sm font-bold text-pine hover:text-pine-dark transition-colors flex items-center gap-1 justify-center"><ArrowLeft size={14} aria-hidden="true"/> Voltar para a página inicial</Link>
+         <p className="text-xs text-ink-soft mt-3">{VERSION_LABEL}</p>
       </div>
     </div>
   );

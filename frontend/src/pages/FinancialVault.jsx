@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Lock, ShieldCheck, CheckCircle2, AlertTriangle, Building2, Smartphone,
-  CreditCard, Info, Calculator, Sparkles, Trash2, Plus, ArrowRight, BadgePercent
-} from "lucide-react";
+import { Lock, ShieldCheck, CheckCircle2, Building2, CreditCard, Calculator, Trash2, Plus, BadgePercent } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,7 +83,7 @@ export default function FinancialVault() {
   const saveVaultMutation = useMutation({
     mutationFn: async (payload) => (await api.post("/finance/vault", payload)).data,
     onSuccess: (res) => {
-      toast.success(res.msg || "Conta Digital Psicobank ativada com sucesso!");
+      toast.success(res.msg || "Conta de recebimentos ativada com sucesso!");
       setEditMode(false);
       qc.invalidateQueries({ queryKey: ["vault_config"] });
       qc.invalidateQueries({ queryKey: ["finance_balance"] });
@@ -139,8 +136,8 @@ export default function FinancialVault() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto p-8 bg-white rounded-3xl border border-stone-200 text-center text-stone-400 animate-pulse font-bold text-sm">
-        Sincronizando Cofre Digital e Credenciais White-Label...
+      <div role="status" className="max-w-5xl mx-auto p-8 bg-white rounded-xl border border-line text-center text-ink-soft animate-pulse text-sm">
+        Carregando o cofre…
       </div>
     );
   }
@@ -156,68 +153,48 @@ export default function FinancialVault() {
       {/* ================================================================= */}
       {/* BLOCO 1: TRANSPARÊNCIA DE TAXAS PIX & SIMULADOR DE LÍQUIDO        */}
       {/* ================================================================= */}
-      <div className="bg-gradient-to-br from-stone-900 to-stone-800 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 w-56 h-56 bg-[#D46F54] opacity-15 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+      <div className="bg-ink rounded-2xl p-6 md:p-8 text-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-4">
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest text-amber-300">
-              <BadgePercent size={14} /> Política Transparente de Taxas (Psicobank)
+            <div className="inline-flex items-center gap-2 border border-white/20 px-3 py-1 rounded-full text-xs font-bold text-ochre">
+              <BadgePercent size={14} aria-hidden="true" /> Taxas do Pix
             </div>
             <h2 className="font-heading text-2xl md:text-3xl font-bold leading-tight">
-              Receba dos seus pacientes via PIX sem precisar criar conta em bancos externos.
+              Receba dos seus pacientes via Pix sem criar conta em bancos externos.
             </h2>
-            <p className="text-sm text-stone-300 leading-relaxed">
-              O <strong>VoxIntelligence</strong> já possui motor bancário integrado. Você cadastra apenas sua chave de repasse aqui no portal e já pode emitir QR Codes Pix com baixa automática no prontuário.
+            <p className="text-sm text-sage leading-relaxed">
+              Cadastre sua chave de repasse aqui e emita QR Codes Pix com baixa automática. Emitir é gratuito; a taxa de liquidação só é cobrada quando o paciente paga — veja no simulador.
             </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Emissão de QR Code</span>
-                <span className="text-xl font-heading font-bold text-emerald-400">R$ 0,00</span>
-                <span className="text-[10px] text-stone-400 block mt-0.5">Grátis para gerar e enviar</span>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Taxa de Liquidação Pix</span>
-                <span className="text-xl font-heading font-bold text-amber-300">
-                  R$ {feePerPix.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                </span>
-                <span className="text-[10px] text-stone-400 block mt-0.5">Apenas se o paciente pagar</span>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">Custódia & Baixa</span>
-                <span className="text-xl font-heading font-bold text-white">Automática</span>
-                <span className="text-[10px] text-stone-400 block mt-0.5">Direto para o seu Psicobank</span>
-              </div>
-            </div>
           </div>
 
-          {/* Simulador de Recebimento Líquido */}
-          <div className="lg:col-span-5 bg-white text-stone-800 rounded-2xl p-5 shadow-lg border border-stone-200">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#D46F54] mb-3">
-              <Calculator size={15} /> Simulador de Recebimento Líquido
+          {/* Simulador de recebimento líquido */}
+          <div className="lg:col-span-5 bg-white text-ink rounded-xl p-5">
+            <div className="flex items-center gap-2 text-sm font-bold text-ink mb-3">
+              <Calculator size={16} aria-hidden="true" className="text-pine" /> Simulador de recebimento líquido
             </div>
-            <label className="text-xs font-bold text-stone-500 block mb-1">
+            <label htmlFor="vault-sim-value" className="text-sm font-bold text-ink block mb-1">
               Se você cobrar do paciente (R$):
             </label>
             <Input
+              id="vault-sim-value"
               type="number"
+              inputMode="decimal"
               value={simValue}
               onChange={(e) => setSimValue(e.target.value)}
-              className="h-11 bg-stone-50 font-heading text-lg font-bold border-stone-200 mb-4"
+              className="h-11 bg-mist font-heading text-lg font-bold border-line mb-4"
             />
-            <div className="space-y-2 text-xs border-t border-stone-100 pt-3">
-              <div className="flex justify-between text-stone-500">
+            <div className="space-y-2 text-sm border-t border-line pt-3">
+              <div className="flex justify-between text-ink-soft">
                 <span>Valor pago pelo paciente:</span>
-                <span className="font-bold text-stone-700">R$ {numericSim.toFixed(2)}</span>
+                <span className="font-bold text-ink">R$ {numericSim.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-rose-600">
-                <span>Taxa operacional Pix (Asaas/Gateway):</span>
+              <div className="flex justify-between text-coral">
+                <span>Taxa de liquidação Pix:</span>
                 <span className="font-bold">- R$ {(numericSim > 0 ? feePerPix : 0).toFixed(2)}</span>
               </div>
-              <div className="flex justify-between items-center bg-emerald-50 border border-emerald-100 p-3 rounded-xl mt-2">
-                <span className="font-bold text-emerald-900">Você recebe líquido:</span>
-                <span className="font-heading text-xl font-black text-emerald-700">
+              <div className="flex justify-between items-center bg-mist border border-line p-3 rounded-xl mt-2">
+                <span className="font-bold text-ink">Você recebe líquido:</span>
+                <span className="font-heading text-xl font-bold text-pine">
                   R$ {netSim.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                 </span>
               </div>
@@ -229,69 +206,62 @@ export default function FinancialVault() {
       {/* ================================================================= */}
       {/* BLOCO 2: CADASTRO WHITE-LABEL DO COFRE (SEM SAIR DO SISTEMA)      */}
       {/* ================================================================= */}
-      <div className="p-6 md:p-8 bg-white rounded-3xl shadow-sm border border-stone-200">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-5 mb-6">
+      <div className="p-6 md:p-8 bg-white rounded-xl border border-line">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5 mb-6">
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-100">
-              <ShieldCheck size={28} />
+            <div aria-hidden="true" className="p-3 bg-mist text-pine rounded-xl">
+              <ShieldCheck size={24} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-heading font-bold text-stone-800">Conta Digital de Recebimentos</h2>
+                <h2 className="text-xl font-heading font-bold text-ink">Conta de recebimentos</h2>
                 {isConfigured && (
-                  <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                    Ativa • White-Label
-                  </span>
+                  <span className="bg-mist text-pine text-xs font-bold px-2.5 py-0.5 rounded-full">Ativa</span>
                 )}
               </div>
-              <p className="text-sm text-stone-500">
-                Habilite sua carteira de recebimentos preenchendo os dados abaixo — tudo direto pelo nosso portal.
-              </p>
+              <p className="text-sm text-ink-soft">Dados do titular e chave Pix para onde os saques são enviados.</p>
             </div>
           </div>
         </div>
 
         {/* VISÃO CONFIGURADA */}
         {!editMode && isConfigured && (
-          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-6 relative overflow-hidden">
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-4 relative z-10">
+          <div className="bg-mist border border-line rounded-xl p-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 bg-emerald-100/80 text-emerald-800 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider">
-                  <Lock size={13} /> Subconta Integrada Ativa (Sem necessidade de painel externo)
+                <div className="inline-flex items-center gap-2 bg-white text-pine px-3 py-1 rounded-full text-xs font-bold border border-line">
+                  <Lock size={13} aria-hidden="true" /> Conta ativa
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-1">
                   <div>
-                    <span className="block text-[10px] font-bold text-stone-400 uppercase tracking-widest">Titular Credenciado</span>
-                    <span className="text-sm font-bold text-stone-800">{savedData.holder_name || "Profissional Titular"}</span>
-                    <span className="block text-xs font-mono text-stone-500 mt-0.5">{savedData.cpf_cnpj}</span>
+                    <span className="block text-xs font-bold text-ink-soft">Titular</span>
+                    <span className="text-sm font-bold text-ink">{savedData.holder_name || "Profissional Titular"}</span>
+                    <span className="block text-xs font-mono text-ink-soft mt-0.5">{savedData.cpf_cnpj}</span>
                   </div>
 
                   <div>
-                    <span className="block text-[10px] font-bold text-stone-400 uppercase tracking-widest">Chave PIX de Repasse</span>
-                    <span className="text-lg font-mono font-bold text-[#D46F54]">{savedData.pix_masked || "Não cadastrada"}</span>
+                    <span className="block text-xs font-bold text-ink-soft">Chave Pix de repasse</span>
+                    <span className="text-base font-mono font-bold text-pine break-all">{savedData.pix_masked || "Não cadastrada"}</span>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-stone-200/80 flex flex-wrap gap-6 text-xs text-stone-600">
+                <div className="pt-3 border-t border-line/80 flex flex-wrap gap-6 text-xs text-ink">
                   <span className="flex items-center gap-1.5 font-bold">
-                    <Building2 size={15} className="text-stone-400" />
+                    <Building2 size={15} aria-hidden="true" className="text-ink-soft" />
                     Banco: {BANCOS_POPULARES.find((b) => b.code === savedData.bank_code)?.name || savedData.bank_code}
                   </span>
                   <span className="font-mono font-bold">Ag: {savedData.agency || "****"}</span>
                   <span className="font-mono font-bold">Conta: {savedData.account_masked || "****"}</span>
-                  <span className="text-emerald-700 font-bold">
-                    • Taxa Pix Acordada: R$ {feePerPix.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/transação
-                  </span>
                 </div>
               </div>
 
               <Button
                 variant="outline"
                 onClick={() => setEditMode(true)}
-                className="border-stone-300 text-stone-700 hover:bg-white font-bold rounded-xl shrink-0"
+                className="border-line text-ink hover:bg-white font-bold rounded-xl shrink-0"
               >
-                Atualizar Dados Bancários
+                Atualizar dados
               </Button>
             </div>
           </div>
@@ -299,82 +269,81 @@ export default function FinancialVault() {
 
         {/* FORMULÁRIO WHITE-LABEL DE CREDENCIAMENTO DIRETO */}
         {editMode && (
-          <form onSubmit={handleSubmitVault} className="space-y-6 animate-in fade-in">
+          <form onSubmit={handleSubmitVault} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="md:col-span-2">
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Nome Completo ou Razão Social *</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Nome Completo ou Razão Social *</Label>
                 <Input
                   required
                   value={formData.holder_name}
                   onChange={(e) => setFormData({ ...formData, holder_name: e.target.value })}
                   placeholder="Ex: Dra. Carla Souza Fonoaudiologia"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">CPF ou CNPJ do Titular *</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">CPF ou CNPJ do Titular *</Label>
                 <Input
                   required
                   value={formData.cpf_cnpj}
                   onChange={(e) => setFormData({ ...formData, cpf_cnpj: e.target.value })}
                   placeholder="000.000.000-00"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Data de Nascimento (Obrigatório p/ CPF) *</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Data de Nascimento (Obrigatório p/ CPF) *</Label>
                 <Input
                   type="date"
                   required
                   value={formData.birth_date}
                   onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Telefone / WhatsApp Comercial</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Telefone / WhatsApp Comercial</Label>
                 <Input
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="(19) 99999-9999"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">CEP da Clínica</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">CEP da Clínica</Label>
                 <Input
                   value={formData.postal_code}
                   onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })}
                   placeholder="00000-000"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Chave PIX Principal (Para Saques) *</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Chave PIX Principal (Para Saques) *</Label>
                 <Input
                   required
                   value={formData.pix_key}
                   onChange={(e) => setFormData({ ...formData, pix_key: e.target.value })}
                   placeholder="CPF, E-mail, Celular ou Aleatória"
-                  className="h-11 bg-stone-50 border-[#D46F54]/40"
+                  className="h-11 bg-mist border-pine"
                 />
               </div>
 
-              <div className="md:col-span-3 pt-2 border-t border-stone-100">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
-                  Conta Bancária de Titularidade (Opcional para transferências TED)
-                </span>
+              <div className="md:col-span-3 pt-2 border-t border-line">
+                <span className="text-sm font-bold text-ink">Conta bancária do titular (opcional, para TED)</span>
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Banco</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Banco</Label>
                 <select
-                  className="w-full h-11 px-3 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium outline-none"
+                  aria-label="Banco"
+                  className="w-full h-11 px-3 bg-mist border border-line rounded-xl text-sm outline-none"
                   value={formData.bank_code}
                   onChange={(e) => setFormData({ ...formData, bank_code: e.target.value })}
                 >
@@ -385,38 +354,38 @@ export default function FinancialVault() {
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Agência</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Agência</Label>
                 <Input
                   value={formData.agency}
                   onChange={(e) => setFormData({ ...formData, agency: e.target.value })}
                   placeholder="Ex: 0001"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1.5 block">Conta com dígito</Label>
+                <Label className="text-sm font-bold text-ink mb-1.5 block">Conta com dígito</Label>
                 <Input
                   value={formData.account}
                   onChange={(e) => setFormData({ ...formData, account: e.target.value })}
                   placeholder="Ex: 12345-6"
-                  className="h-11 bg-stone-50"
+                  className="h-11 bg-mist"
                 />
               </div>
             </div>
 
             {/* Termo de Ciência das Taxas Pix */}
-            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+            <div className="bg-mist border border-ochre rounded-xl p-4 flex items-start gap-3">
               <input
                 type="checkbox"
                 id="fee_terms"
                 checked={formData.accepted_fee_terms}
                 onChange={(e) => setFormData({ ...formData, accepted_fee_terms: e.target.checked })}
-                className="w-5 h-5 accent-[#D46F54] mt-0.5 cursor-pointer"
+                className="w-5 h-5 accent-pine mt-0.5 cursor-pointer shrink-0"
               />
-              <label htmlFor="fee_terms" className="text-xs text-stone-700 leading-relaxed cursor-pointer">
-                <strong>Declaração de Ciência de Taxas:</strong> Estou ciente de que a ativação da conta digital integrada é gratuita e que cada cobrança Pix paga pelos meus pacientes possui uma taxa de liquidação operacional de{" "}
-                <strong>R$ {feePerPix.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</strong>, descontada automaticamente do saldo líquido creditado no Psicobank.
+              <label htmlFor="fee_terms" className="text-sm text-ink leading-relaxed cursor-pointer">
+                <strong>Ciência das taxas:</strong> estou ciente de que a ativação da conta de recebimentos é gratuita e que cada cobrança Pix paga pelos meus pacientes possui uma taxa de liquidação operacional de{" "}
+                <strong>R$ {feePerPix.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</strong>, descontada automaticamente do saldo líquido creditado na conta de recebimentos.
               </label>
             </div>
 
@@ -429,10 +398,10 @@ export default function FinancialVault() {
               <Button
                 type="submit"
                 disabled={saveVaultMutation.isPending}
-                className="bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold rounded-xl h-11 px-6 shadow-md"
+                className="bg-pine hover:bg-pine-dark text-white font-bold rounded-xl h-11 px-6"
               >
-                <Lock size={16} className="mr-2" />
-                {saveVaultMutation.isPending ? "Ativando Conta Digital..." : "Ativar Conta Digital no Portal"}
+                <Lock size={16} aria-hidden="true" className="mr-2" />
+                {saveVaultMutation.isPending ? "Ativando…" : "Ativar conta de recebimentos"}
               </Button>
             </div>
           </form>
@@ -442,15 +411,15 @@ export default function FinancialVault() {
       {/* ================================================================= */}
       {/* BLOCO 3: CARTÃO DE CRÉDITO DO DOUTOR (ASSINATURA & FATURAMENTO)   */}
       {/* ================================================================= */}
-      <div className="p-6 md:p-8 bg-white rounded-3xl shadow-sm border border-stone-200">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-5 mb-6">
+      <div className="p-6 md:p-8 bg-white rounded-xl border border-line">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5 mb-6">
           <div className="flex items-center gap-4">
-            <div className="p-3.5 bg-indigo-50 text-indigo-600 rounded-2xl border border-indigo-100">
-              <CreditCard size={28} />
+            <div aria-hidden="true" className="p-3 bg-mist text-pine rounded-xl">
+              <CreditCard size={24} />
             </div>
             <div>
-              <h2 className="text-xl font-heading font-bold text-stone-800">Cartão de Crédito Cadastrado (Assinatura SaaS)</h2>
-              <p className="text-sm text-stone-500">
+              <h2 className="text-xl font-heading font-bold text-ink">Cartão da assinatura</h2>
+              <p className="text-sm text-ink-soft">
                 Mantenha um cartão cadastrado para renovação automática da sua licença VoxIntelligence sem interrupções.
               </p>
             </div>
@@ -459,9 +428,9 @@ export default function FinancialVault() {
           {!showCardForm && !savedData?.card && (
             <Button
               onClick={() => setShowCardForm(true)}
-              className="bg-stone-900 hover:bg-black text-white font-bold rounded-xl h-11"
+              className="bg-pine hover:bg-pine-dark text-white font-bold rounded-xl h-11"
             >
-              <Plus size={16} className="mr-2" /> Cadastrar Cartão
+              <Plus size={16} aria-hidden="true" className="mr-2" /> Cadastrar cartão
             </Button>
           )}
         </div>
@@ -469,29 +438,29 @@ export default function FinancialVault() {
         {/* CARTÃO JÁ SALVO */}
         {savedData?.card && !showCardForm ? (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-6 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-lg relative overflow-hidden">
+            <div className="md:col-span-6 bg-ink text-white rounded-xl p-6">
               <div className="flex justify-between items-center mb-8">
-                <span className="text-xs font-bold uppercase tracking-widest text-indigo-300">VoxIntelligence Member</span>
-                <span className="text-sm font-black uppercase bg-white/10 px-2.5 py-1 rounded">{savedData.card.brand || "CARTÃO"}</span>
+                <span className="text-sm font-bold text-sage">VoxIntelligence</span>
+                <span className="text-sm font-bold bg-white/10 px-2.5 py-1 rounded">{savedData.card.brand || "Cartão"}</span>
               </div>
-              <div className="font-mono text-xl tracking-[0.2em] mb-6">
+              <div className="font-mono text-lg sm:text-xl tracking-[0.15em] mb-6">
                 •••• •••• •••• {savedData.card.last4}
               </div>
               <div className="flex justify-between items-end text-xs">
                 <div>
-                  <span className="text-[9px] uppercase text-slate-400 block">Titular</span>
+                  <span className="text-xs text-sage block">Titular</span>
                   <span className="font-bold uppercase">{savedData.card.holder_name}</span>
                 </div>
                 <div>
-                  <span className="text-[9px] uppercase text-slate-400 block">Validade</span>
+                  <span className="text-xs text-sage block">Validade</span>
                   <span className="font-mono font-bold">{savedData.card.expiry}</span>
                 </div>
               </div>
             </div>
 
             <div className="md:col-span-6 space-y-4">
-              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex items-center gap-3 text-xs text-emerald-800 font-medium">
-                <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
+              <div className="bg-mist border border-line rounded-xl p-4 flex items-center gap-3 text-sm text-ink">
+                <CheckCircle2 size={20} aria-hidden="true" className="text-pine shrink-0" />
                 Cartão tokenizado com segurança (PCI-DSS). Nenhuma informação sensível de CVV fica exposta.
               </div>
               <div className="flex gap-3">
@@ -502,18 +471,18 @@ export default function FinancialVault() {
                   variant="ghost"
                   onClick={() => removeCardMutation.mutate()}
                   disabled={removeCardMutation.isPending}
-                  className="text-rose-600 hover:bg-rose-50 rounded-xl font-bold"
+                  className="text-coral hover:bg-mist rounded-xl font-bold"
                 >
-                  <Trash2 size={16} className="mr-1.5" /> Remover
+                  <Trash2 size={16} aria-hidden="true" className="mr-1.5" /> Remover
                 </Button>
               </div>
             </div>
           </div>
         ) : showCardForm ? (
-          <form onSubmit={handleSubmitCard} className="space-y-4 bg-stone-50 p-6 rounded-2xl border border-stone-200 animate-in fade-in">
+          <form onSubmit={handleSubmitCard} className="space-y-4 bg-mist p-6 rounded-xl border border-line">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1 block">Nome impresso no cartão *</Label>
+                <Label className="text-sm font-bold text-ink mb-1 block">Nome impresso no cartão *</Label>
                 <Input
                   required
                   placeholder="Ex: CARLA H SOUZA"
@@ -523,7 +492,7 @@ export default function FinancialVault() {
                 />
               </div>
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1 block">CPF do Titular do Cartão *</Label>
+                <Label className="text-sm font-bold text-ink mb-1 block">CPF do Titular do Cartão *</Label>
                 <Input
                   required
                   placeholder="000.000.000-00"
@@ -533,7 +502,7 @@ export default function FinancialVault() {
                 />
               </div>
               <div>
-                <Label className="text-xs font-bold text-stone-600 mb-1 block">Número do Cartão *</Label>
+                <Label className="text-sm font-bold text-ink mb-1 block">Número do Cartão *</Label>
                 <Input
                   required
                   placeholder="0000 0000 0000 0000"
@@ -545,7 +514,7 @@ export default function FinancialVault() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-bold text-stone-600 mb-1 block">Validade (MM/AA) *</Label>
+                  <Label className="text-sm font-bold text-ink mb-1 block">Validade (MM/AA) *</Label>
                   <Input
                     required
                     placeholder="08/29"
@@ -556,7 +525,7 @@ export default function FinancialVault() {
                   />
                 </div>
                 <div>
-                  <Label className="text-xs font-bold text-stone-600 mb-1 block">CVV *</Label>
+                  <Label className="text-sm font-bold text-ink mb-1 block">CVV *</Label>
                   <Input
                     required
                     type="password"
@@ -574,13 +543,13 @@ export default function FinancialVault() {
               <Button type="button" variant="outline" onClick={() => setShowCardForm(false)} className="rounded-xl">
                 Cancelar
               </Button>
-              <Button type="submit" disabled={saveCardMutation.isPending} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl px-6">
-                {saveCardMutation.isPending ? "Validando..." : "Salvar Cartão Seguro"}
+              <Button type="submit" disabled={saveCardMutation.isPending} className="bg-pine hover:bg-pine-dark text-white font-bold rounded-xl px-6">
+                {saveCardMutation.isPending ? "Validando…" : "Salvar cartão"}
               </Button>
             </div>
           </form>
         ) : (
-          <div className="text-center py-8 bg-stone-50 rounded-2xl border border-dashed border-stone-200 text-stone-500 text-sm">
+          <div className="text-center py-8 bg-mist rounded-xl border border-dashed border-line text-ink-soft text-sm">
             Nenhum cartão cadastrado no momento.
           </div>
         )}

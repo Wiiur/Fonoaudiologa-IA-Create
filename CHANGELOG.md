@@ -4,6 +4,30 @@ Todas as mudanças relevantes do VoxIntelligence. A versão atual vive no
 arquivo `VERSION` (fonte única; sincronia verificada por
 `scripts/check_version_sync.py`).
 
+## 0.12.0-beta — Overhaul de UI: uma identidade só (2026-12-14)
+
+### Alterado
+- **Identidade visual única**: a clínica adota o sistema do Portal do
+  Paciente (tokens ink/pine/coral/ochre/mist/sage), aposentando o
+  terracota/creme, gradientes, glass e ícones/emoji de "IA"
+  (Sparkles/BrainCircuit/Bot). Texto mínimo de 12px, contraste AA,
+  alvos ≥44px, abas com `role=tab`/`aria-selected`, campos rotulados.
+- **Navegação**: sidebar agrupada Clínica × Gestão; no mobile, bottom
+  nav (Início/Agenda/Pacientes/Voz/Mais) no lugar do hambúrguer.
+- **Nomes únicos**: Faturamento (era Gestão Financeira/Psicobank),
+  Copiloto, Análise Vocal × Desafios Vocais, Documentos da clínica ×
+  Relatórios do paciente, Fiscal e resumo clínico, Protocolos e
+  domínios. Configurações abre em Equipe.
+- **Menos duplicação**: removidas "Ações Rápidas" e "Inteligência de
+  Negócio" do Início, resumo/avisos e botões mortos da agenda, tooltips
+  "O que é esta tela?"; cabeçalho da ficha com 1 ação primária + menu.
+- **Landing mobile**: overflow horizontal de 71px corrigido (0px).
+
+### Documentação
+- Auditoria BEFORE em `docs/UI-AUDIT-2026-12-14.md`; resultado, tabela
+  página a página e pares antes/depois das 36 telas em
+  `docs/UI-OVERHAUL-2026-12-14.md` (72 prints AFTER).
+
 ## 0.11.0-beta — Editor de relatórios real (2026-12-14)
 
 ### Corrigido

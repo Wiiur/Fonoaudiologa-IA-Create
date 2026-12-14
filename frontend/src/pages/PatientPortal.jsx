@@ -14,9 +14,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ConsentsSection } from "@/components/ClinicalSections";
 
 /* "A voz como linha": a onda semanal é identidade, progresso e feedback.
-   Paleta: tinta #173F35, pinho #0E6B5C, coral #C7512F (ação), ocre #E9A13B. */
-const INK = "#173F35", PINE = "#0E6B5C", CORAL = "#C7512F", OCHRE = "#E9A13B";
-const MIST = "#EEF3F0", SAGE = "#DCE8E1", TEXT2 = "#46524D", LINE = "#D8E0DA";
+   Cores só pelos tokens da fundação: ink, pine, coral, ochre, mist, sage, line, ink-soft. */
 
 function WeekWave({ activities }) {
   // Altura da barra = treinos concluídos naquele dia da semana (dados reais).
@@ -34,14 +32,13 @@ function WeekWave({ activities }) {
       <div className="flex items-end justify-between gap-2 h-20" aria-hidden="true">
         {days.map((d, i) => (
           <div key={i} className="flex-1 flex flex-col items-center gap-2">
-            <div className="w-full max-w-[34px] rounded-t-md transition-all duration-500"
-              style={{ height: `${14 + d.ratio * 52}px`,
-                       background: d.ratio > 0 ? OCHRE : SAGE }} />
-            <span className="text-[13px]" style={{ color: TEXT2 }}>{labels[i]}</span>
+            <div className={`w-full max-w-[34px] rounded-t-md transition-all duration-500 ${d.ratio > 0 ? "bg-ochre" : "bg-sage"}`}
+              style={{ height: `${14 + d.ratio * 52}px` }} />
+            <span className="text-[13px] text-ink-soft">{labels[i]}</span>
           </div>
         ))}
       </div>
-      <p className="text-[15px] mt-1" style={{ color: TEXT2 }}>
+      <p className="text-[15px] mt-1 text-ink-soft">
         {doneDays === 0 ? "Sua semana começa com o treino de hoje."
           : `Você treinou em ${doneDays} ${doneDays === 1 ? "dia" : "dias"} desta semana. Continue no seu ritmo.`}
       </p>
@@ -106,12 +103,12 @@ export default function PatientPortal() {
   });
 
   if (isLoading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: MIST }}>
-      <p className="text-[17px]" style={{ color: INK }}>Carregando seus treinos…</p>
+    <div className="min-h-screen flex items-center justify-center bg-mist">
+      <p className="text-[17px] text-ink">Carregando seus treinos…</p>
     </div>);
   if (isError) return (
-    <div className="min-h-screen flex items-center justify-center px-6" style={{ background: MIST }}>
-      <p className="text-[17px] text-center" style={{ color: INK }}>
+    <div className="min-h-screen flex items-center justify-center px-6 bg-mist">
+      <p className="text-[17px] text-center text-ink">
         Não conseguimos carregar seus dados. Verifique a conexão e recarregue a página.</p>
     </div>);
 
@@ -130,21 +127,19 @@ export default function PatientPortal() {
   ];
 
   return (
-    <div className="min-h-screen pb-28" style={{ background: MIST, color: INK, fontSize }}>
+    <div className="min-h-screen pb-28 bg-mist text-ink" style={{ fontSize }}>
       <div className="mx-auto w-full max-w-2xl px-5">
         <header className="pt-8 pb-2">
-          <p className="text-[15px]" style={{ color: TEXT2 }}>VoxIntelligence</p>
+          <p className="text-[15px] text-ink-soft">VoxIntelligence</p>
           <h1 className="font-heading text-[32px] leading-tight font-bold">
             Olá, {patient?.first_name || "paciente"}</h1>
         </header>
 
         {showInstall && deferredPrompt && (
-          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 my-3"
-               style={{ background: SAGE }}>
+          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 my-3 bg-sage">
             <p className="text-[15px]">Instale o app para abrir seus treinos mais rápido.</p>
             <div className="flex gap-2 shrink-0">
-              <button className="min-h-[48px] px-4 rounded-lg text-white font-bold"
-                style={{ background: PINE }}
+              <button className="min-h-[48px] px-4 rounded-lg text-white font-bold bg-pine"
                 onClick={async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; setShowInstall(false); }}>
                 Instalar</button>
               <button aria-label="Fechar aviso de instalação" className="min-h-[48px] min-w-[48px]"
@@ -158,24 +153,22 @@ export default function PatientPortal() {
           <main>
             <WeekWave activities={activities} />
             {today ? (
-              <section aria-label="Treino de hoje" className="rounded-2xl p-6 mt-4 text-white"
-                       style={{ background: INK }}>
-                <p className="text-[15px]" style={{ color: OCHRE }}>Treino de hoje</p>
+              <section aria-label="Treino de hoje" className="rounded-2xl p-6 mt-4 text-white bg-ink">
+                <p className="text-[15px] text-ochre">Treino de hoje</p>
                 <h2 className="font-heading text-[26px] font-bold leading-snug mt-1">{today.title}</h2>
-                <p className="mt-2 text-[16px] leading-relaxed" style={{ color: SAGE }}>
+                <p className="mt-2 text-[16px] leading-relaxed text-sage">
                   {today.description || today.desc || "Exercício prescrito pela sua clínica."}</p>
                 <button onClick={() => setSelectedActivity(today)}
-                  className="mt-5 w-full min-h-[60px] rounded-xl text-white text-[18px] font-bold flex items-center justify-center gap-2"
-                  style={{ background: CORAL }}>
+                  className="mt-5 w-full min-h-[60px] rounded-xl text-white text-[18px] font-bold flex items-center justify-center gap-2 bg-coral">
                   <Play size={22} aria-hidden /> Começar o treino
                 </button>
-                <p className="mt-3 text-[14px] flex items-center gap-2" style={{ color: SAGE }}>
+                <p className="mt-3 text-[14px] flex items-center gap-2 text-sage">
                   <Pause size={16} aria-hidden /> Se doer ou cansar muito, pare e avise a clínica.</p>
               </section>
             ) : (
-              <section className="rounded-2xl p-6 mt-4 bg-white" style={{ border: `1px solid ${LINE}` }}>
+              <section className="rounded-2xl p-6 mt-4 bg-white border border-line">
                 <h2 className="font-heading text-[22px] font-bold">Nenhum treino para hoje</h2>
-                <p className="mt-1" style={{ color: TEXT2 }}>
+                <p className="mt-1 text-ink-soft">
                   Descanse a voz. Novos exercícios aparecem aqui quando a clínica prescrever.</p>
               </section>
             )}
@@ -185,12 +178,11 @@ export default function PatientPortal() {
                 <h2 className="font-heading text-[20px] font-bold mb-2">Também nesta semana</h2>
                 {activities.slice(1).map((a) => (
                   <button key={a.id} onClick={() => setSelectedActivity(a)}
-                    className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[64px]"
-                    style={{ border: `1px solid ${LINE}` }}>
+                    className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[64px] border border-line">
                     <span><span className="font-bold block">{a.title}</span>
-                      <span className="text-[14px]" style={{ color: TEXT2 }}>
+                      <span className="text-[14px] text-ink-soft text-ink-soft">
                         {(a.days_completed || []).filter(Boolean).length} de {(a.days_completed || []).length || 7} dias feitos</span></span>
-                    <ChevronRight size={22} aria-hidden style={{ color: TEXT2 }} />
+                    <ChevronRight size={22} aria-hidden />
                   </button>
                 ))}
               </section>
@@ -198,15 +190,14 @@ export default function PatientPortal() {
 
             {diaries.length > 0 && (
               <button onClick={() => setActiveTab("diary")}
-                className="w-full text-left bg-white rounded-xl px-5 py-4 mt-2 flex items-center justify-between min-h-[64px]"
-                style={{ border: `1px solid ${LINE}` }}>
-                <span className="flex items-center gap-3">
-                  <BookHeart size={24} aria-hidden style={{ color: PINE }} />
+                className="w-full text-left bg-white rounded-xl px-5 py-4 mt-2 flex items-center justify-between min-h-[64px] border border-line">
+                <span className="flex items-center gap-3 text-pine">
+                  <BookHeart size={24} aria-hidden />
                   <span><span className="font-bold block">Diário da clínica</span>
-                    <span className="text-[14px]" style={{ color: TEXT2 }}>
+                    <span className="text-[14px] text-ink-soft text-ink-soft">
                       {diaries.length} questionário{diaries.length > 1 ? "s" : ""} esperando você</span></span>
                 </span>
-                <ChevronRight size={22} aria-hidden style={{ color: TEXT2 }} />
+                <ChevronRight size={22} aria-hidden />
               </button>
             )}
 
@@ -214,16 +205,16 @@ export default function PatientPortal() {
               <h2 className="font-heading text-[20px] font-bold mb-3">Próxima sessão</h2>
               <div className="flex gap-4">
                 <div className="flex flex-col items-center" aria-hidden>
-                  <span className="w-3 h-3 rounded-full mt-2" style={{ background: OCHRE }} />
-                  <span className="w-px flex-1" style={{ background: LINE }} />
+                  <span className="w-3 h-3 rounded-full mt-2 bg-ochre" />
+                  <span className="w-px flex-1 bg-line" />
                 </div>
                 <div className="pb-2">
                   {nextSession ? (<>
                     <p className="font-bold text-[18px] capitalize">{fmtSession(nextSession.start_time || nextSession.start)}</p>
-                    <p className="flex items-center gap-2 mt-1" style={{ color: TEXT2 }}>
-                      <CheckCircle2 size={18} aria-hidden style={{ color: PINE }} />
+                    <p className="flex items-center gap-2 mt-1 text-ink-soft text-pine">
+                      <CheckCircle2 className="text-ink-soft" size={18} aria-hidden />
                       {nextSession.mode === "telehealth" ? "Teleatendimento" : "Na clínica"}</p>
-                  </>) : <p style={{ color: TEXT2 }}>Nenhuma sessão marcada. Fale com a recepção da clínica.</p>}
+                  </>) : <p>Nenhuma sessão marcada. Fale com a recepção da clínica.</p>}
                 </div>
               </div>
             </section>
@@ -233,20 +224,19 @@ export default function PatientPortal() {
         {activeTab === "activities" && (
           <main className="pt-4">
             <h2 className="font-heading text-[26px] font-bold">Seus treinos</h2>
-            <WeekWave activities={activities} />
+            <WeekWave className="text-ink-soft" activities={activities} />
             {activities.length === 0
-              ? <p style={{ color: TEXT2 }}>Nenhum treino prescrito no momento.</p>
+              ? <p>Nenhum treino prescrito no momento.</p>
               : activities.map((a) => (
                 <button key={a.id} onClick={() => setSelectedActivity(a)}
-                  className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[72px]"
-                  style={{ border: `1px solid ${LINE}` }}>
-                  <span className="flex items-center gap-3">
-                    <AudioLines size={26} aria-hidden style={{ color: PINE }} />
+                  className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[72px] border border-line">
+                  <span className="flex items-center gap-3 text-pine">
+                    <AudioLines size={26} aria-hidden />
                     <span><span className="font-bold block">{a.title}</span>
-                      <span className="text-[14px]" style={{ color: TEXT2 }}>
+                      <span className="text-[14px] text-ink-soft text-coral">
                         {(a.days_completed || []).filter(Boolean).length}/{(a.days_completed || []).length || 7} dias</span></span>
                   </span>
-                  <Play size={22} aria-hidden style={{ color: CORAL }} />
+                  <Play size={22} aria-hidden />
                 </button>))}
           </main>
         )}
@@ -254,16 +244,15 @@ export default function PatientPortal() {
         {activeTab === "diary" && (
           <main className="pt-4">
             <h2 className="font-heading text-[26px] font-bold">Diário</h2>
-            <p className="mb-5" style={{ color: TEXT2 }}>
+            <p className="mb-5 text-ink-soft text-ink-soft">
               Suas respostas ajudam a clínica a acompanhar sua voz entre as sessões.</p>
             {diaries.length === 0
-              ? <p style={{ color: TEXT2 }}>Nenhum diário ativo agora.</p>
+              ? <p>Nenhum diário ativo agora.</p>
               : diaries.map((d) => (
-                <div key={d.id} className="bg-white rounded-xl p-5 mb-3" style={{ border: `1px solid ${LINE}` }}>
+                <div key={d.id} className="bg-white rounded-xl p-5 mb-3 border border-line">
                   <h3 className="font-bold text-[18px]">{d.title}</h3>
-                  {d.desc && <p className="mt-1" style={{ color: TEXT2 }}>{d.desc}</p>}
-                  <button className="mt-4 w-full min-h-[56px] rounded-xl text-white font-bold"
-                    style={{ background: PINE }}
+                  {d.desc && <p className="mt-1 text-ink-soft">{d.desc}</p>}
+                  <button className="mt-4 w-full min-h-[56px] rounded-xl text-white font-bold bg-pine"
                     onClick={() => { setDiaryAnswers({}); setDiaryStep(0); setSelectedDiary(d); }}>
                     Responder ({d.questions?.length || 1} perguntas)</button>
                 </div>))}
@@ -280,58 +269,54 @@ export default function PatientPortal() {
         {activeTab === "profile" && (
           <main className="pt-4">
             <h2 className="font-heading text-[26px] font-bold mb-4">Perfil</h2>
-            <div className="bg-white rounded-xl p-5 mb-4" style={{ border: `1px solid ${LINE}` }}>
-              <p className="font-bold text-[19px]">{patient?.name || "Paciente"}</p>
-              <p style={{ color: TEXT2 }}>{patient?.email}</p>
+            <div className="bg-white rounded-xl p-5 mb-4 border border-line">
+              <p className="font-bold text-[19px] text-ink-soft">{patient?.name || "Paciente"}</p>
+              <p>{patient?.email}</p>
             </div>
-            <div className="bg-white rounded-xl p-5 mb-4" style={{ border: `1px solid ${LINE}` }}>
+            <div className="bg-white rounded-xl p-5 mb-4 border border-line">
               <p className="font-bold flex items-center gap-2"><Type size={20} aria-hidden /> Tamanho do texto</p>
               <div className="flex gap-2 mt-3" role="group" aria-label="Tamanho do texto">
                 {[1, 1.125, 1.25].map((s) => (
                   <button key={s} aria-pressed={textScale === s} onClick={() => setTextScale(s)}
-                    className="flex-1 min-h-[52px] rounded-lg font-bold"
-                    style={textScale === s
-                      ? { background: PINE, color: "#fff" }
-                      : { background: MIST, color: INK, border: `1px solid ${LINE}` }}>
+                    className={`flex-1 min-h-[52px] rounded-lg font-bold ${textScale === s
+                      ? "bg-pine text-white"
+                      : "bg-mist text-ink border border-line"}`}>
                     {s === 1 ? "Normal" : s === 1.125 ? "Grande" : "Maior"}</button>
                 ))}
               </div>
             </div>
             <button onClick={() => setIsSettingsOpen(true)}
-              className="w-full bg-white rounded-xl px-5 min-h-[60px] mb-3 flex items-center gap-3 font-bold"
-              style={{ border: `1px solid ${LINE}` }}>
-              <Bell size={22} aria-hidden style={{ color: PINE }} /> Avisos e lembretes</button>
-            <p className="flex gap-2 text-[14px] px-1 mb-4" style={{ color: TEXT2 }}>
+              className="w-full bg-white rounded-xl px-5 min-h-[60px] mb-3 flex items-center gap-3 font-bold border border-line text-pine">
+              <Bell size={22} aria-hidden /> Avisos e lembretes</button>
+            <p className="flex gap-2 text-[14px] px-1 mb-4 text-ink-soft">
               <ShieldCheck size={18} aria-hidden className="shrink-0" />
               Seus dados de saúde são usados só pela sua clínica, conforme a LGPD.
               Você pode pedir acesso ou correção à clínica.</p>
             <button onClick={logout}
-              className="w-full bg-white rounded-xl px-5 min-h-[60px] flex items-center gap-3 font-bold"
-              style={{ border: `1px solid ${LINE}`, color: "#B3261E" }}>
+              className="w-full bg-white rounded-xl px-5 min-h-[60px] flex items-center gap-3 font-bold border border-line text-coral">
               <LogOut size={22} aria-hidden /> Sair</button>
           </main>
         )}
       </div>
 
       <Dialog open={!!selectedActivity} onOpenChange={() => setSelectedActivity(null)}>
-        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-0 overflow-hidden" style={{ background: "#fff" }}>
-          <div className="p-6 text-white" style={{ background: INK }}>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-0 overflow-hidden bg-white">
+          <div className="p-6 text-white bg-ink">
             <DialogTitle className="font-heading text-[24px] leading-tight">
               {selectedActivity?.title}</DialogTitle>
-            <p className="mt-1 text-[15px]" style={{ color: SAGE }}>Exercício prescrito pela sua clínica</p>
+            <p className="mt-1 text-[15px] text-sage">Exercício prescrito pela sua clínica</p>
           </div>
           <div className="p-6">
             <p className="leading-relaxed whitespace-pre-wrap text-[17px]">
               {selectedActivity?.description || selectedActivity?.desc || "Siga a orientação da sua clínica."}</p>
-            <p className="mt-4 flex gap-2 text-[15px]" style={{ color: TEXT2 }}>
+            <p className="mt-4 flex gap-2 text-[15px] text-ink-soft">
               <Pause size={18} aria-hidden className="shrink-0" />
               Pare se sentir dor, tontura ou cansaço forte — e avise a clínica.</p>
           </div>
           <div className="px-6 pb-6 flex flex-col gap-3">
             <Button disabled={completeActivity.isPending}
               onClick={() => completeActivity.mutate(selectedActivity)}
-              className="w-full min-h-[60px] rounded-xl text-white text-[17px] font-bold"
-              style={{ background: CORAL }}>
+              className="w-full min-h-[60px] rounded-xl text-white text-[17px] font-bold bg-coral">
               {completeActivity.isPending ? "Registrando…" : "Terminei o treino de hoje"}</Button>
             <Button variant="outline" onClick={() => setSelectedActivity(null)}
               className="w-full min-h-[52px] rounded-xl font-bold">Fazer depois</Button>
@@ -340,7 +325,7 @@ export default function PatientPortal() {
       </Dialog>
 
       <Dialog open={!!selectedDiary} onOpenChange={() => setSelectedDiary(null)}>
-        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6" style={{ background: "#fff" }}>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6 bg-white">
           <DialogTitle className="font-heading text-[22px]">{selectedDiary?.title}</DialogTitle>
           {selectedDiary?.questions?.length ? (() => {
             const qs = selectedDiary.questions;
@@ -351,21 +336,20 @@ export default function PatientPortal() {
               { v: 10, label: "Muito" }];
             return (
               <div className="mt-4">
-                <p className="text-[14px]" style={{ color: TEXT2 }}>
+                <p className="text-[14px] text-ink-soft">
                   Pergunta {diaryStep + 1} de {qs.length}</p>
-                <div className="h-2 rounded-full mt-2 mb-5" style={{ background: SAGE }} aria-hidden>
-                  <div className="h-2 rounded-full transition-all"
-                    style={{ background: OCHRE, width: `${((diaryStep + 1) / qs.length) * 100}%` }} />
+                <div className="h-2 rounded-full mt-2 mb-5 bg-sage" aria-hidden>
+                  <div className="h-2 rounded-full transition-all bg-ochre"
+                    style={{ width: `${((diaryStep + 1) / qs.length) * 100}%` }} />
                 </div>
                 <p className="text-[19px] font-bold leading-snug">{q}</p>
                 <div className="grid gap-2 mt-5" role="radiogroup" aria-label={q}>
                   {options.map((o) => (
                     <button key={o.v} role="radio" aria-checked={diaryAnswers[diaryStep] === o.v}
                       onClick={() => setDiaryAnswers({ ...diaryAnswers, [diaryStep]: o.v })}
-                      className="min-h-[56px] rounded-xl px-4 text-left font-bold text-[16px]"
-                      style={diaryAnswers[diaryStep] === o.v
-                        ? { background: PINE, color: "#fff" }
-                        : { background: MIST, color: INK, border: `1px solid ${LINE}` }}>
+                      className={`min-h-[56px] rounded-xl px-4 text-left font-bold text-[16px] ${diaryAnswers[diaryStep] === o.v
+                        ? "bg-pine text-white"
+                        : "bg-mist text-ink border border-line"}`}>
                       {o.label}</button>
                   ))}
                 </div>
@@ -375,24 +359,22 @@ export default function PatientPortal() {
                       onClick={() => setDiaryStep(diaryStep - 1)}>Voltar</Button>)}
                   {diaryStep < qs.length - 1 ? (
                     <Button disabled={diaryAnswers[diaryStep] === undefined}
-                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold"
-                      style={{ background: CORAL }}
+                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold bg-coral"
                       onClick={() => setDiaryStep(diaryStep + 1)}>Continuar</Button>
                   ) : (
                     <Button disabled={diaryAnswers[diaryStep] === undefined || submitDiary.isPending}
-                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold"
-                      style={{ background: CORAL }}
+                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold bg-coral"
                       onClick={() => submitDiary.mutate(selectedDiary)}>
                       {submitDiary.isPending ? "Enviando…" : "Enviar diário"}</Button>
                   )}
                 </div>
               </div>);
-          })() : <p className="mt-3" style={{ color: TEXT2 }}>Nenhuma pergunta cadastrada.</p>}
+          })() : <p className="mt-3 text-ink-soft">Nenhuma pergunta cadastrada.</p>}
         </DialogContent>
       </Dialog>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6" style={{ background: "#fff" }}>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6 bg-white">
           <DialogTitle className="font-heading text-[22px]">Avisos e lembretes</DialogTitle>
           <div className="mt-4 space-y-2">
             {[
@@ -401,11 +383,10 @@ export default function PatientPortal() {
               ["diaryAlerts", "Alertas de diário", BookHeart],
               ["vocalTips", "Dicas de cuidado vocal", AudioLines],
             ].map(([key, label, Icon]) => (
-              <label key={key} className="flex items-center justify-between gap-3 rounded-xl px-4 min-h-[60px] cursor-pointer"
-                     style={{ background: MIST }}>
-                <span className="flex items-center gap-3 font-bold">
-                  <Icon size={20} aria-hidden style={{ color: PINE }} />{label}</span>
-                <input type="checkbox" className="w-6 h-6" style={{ accentColor: PINE }}
+              <label key={key} className="flex items-center justify-between gap-3 rounded-xl px-4 min-h-[60px] cursor-pointer bg-mist">
+                <span className="flex items-center gap-3 font-bold text-pine">
+                  <Icon size={20} aria-hidden />{label}</span>
+                <input type="checkbox" className="w-6 h-6 accent-pine"
                   checked={!!notifSettings[key]}
                   onChange={(e) => setNotifSettings({ ...notifSettings, [key]: e.target.checked })} />
               </label>
@@ -413,29 +394,26 @@ export default function PatientPortal() {
           </div>
           <Button disabled={saveSettings.isPending}
             onClick={() => saveSettings.mutate(notifSettings)}
-            className="w-full min-h-[56px] rounded-xl text-white font-bold mt-5"
-            style={{ background: PINE }}>
+            className="w-full min-h-[56px] rounded-xl text-white font-bold mt-5 bg-pine">
             {saveSettings.isPending ? "Salvando…" : "Salvar"}</Button>
         </DialogContent>
       </Dialog>
 
-      <footer className="text-center text-[13px] font-bold pb-28 pt-2" style={{ color: TEXT2 }}>
+      <footer className="text-center text-[13px] font-bold pb-28 pt-2 text-ink-soft">
         VoxIntelligence · {VERSION_LABEL}
       </footer>
 
       <nav aria-label="Navegação do portal"
-        className="fixed bottom-0 left-0 right-0 bg-white z-40"
-        style={{ borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
+        className="fixed bottom-0 left-0 right-0 bg-white z-40 border-t border-line"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="mx-auto max-w-2xl flex">
           {nav.map((item) => (
             <button key={item.id} onClick={() => setActiveTab(item.id)}
               aria-current={activeTab === item.id ? "page" : undefined}
-              className="flex-1 min-h-[64px] flex flex-col items-center justify-center gap-1"
-              style={{ color: activeTab === item.id ? CORAL : TEXT2 }}>
+              className={`flex-1 min-h-[64px] flex flex-col items-center justify-center gap-1 ${activeTab === item.id ? "text-coral" : "text-ink-soft"}`}>
               <item.icon size={24} aria-hidden />
               <span className="text-[13px] font-bold">{item.label}</span>
-              <span aria-hidden className="h-[3px] w-8 rounded-full"
-                style={{ background: activeTab === item.id ? OCHRE : "transparent" }} />
+              <span aria-hidden className={`h-[3px] w-8 rounded-full ${activeTab === item.id ? "bg-ochre" : "bg-transparent"}`} />
             </button>
           ))}
         </div>
