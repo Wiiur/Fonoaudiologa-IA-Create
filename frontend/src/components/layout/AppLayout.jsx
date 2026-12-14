@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Outlet, NavLink } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { VERSION_LABEL } from "@/constants/version";
 import { 
   LayoutDashboard, Users, CalendarDays, BrainCircuit, FileText, 
   AudioLines, Award, FileSignature, Bot, Package, Settings, 
@@ -109,6 +110,7 @@ export default function AppLayout() {
               <div className="text-[10px] text-stone-500 font-medium truncate mt-0.5">{user?.email || "email@clinica.com"}</div>
             </div>
           </div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 text-center mb-3">{VERSION_LABEL}</p>
           <button
             onClick={logout}
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-100 hover:border-rose-200 transition-colors shadow-sm"

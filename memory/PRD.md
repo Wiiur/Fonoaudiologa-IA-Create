@@ -5,8 +5,8 @@ Premium SaaS de Fonoaudiologia com IA "VoxIntelligence" — copiloto para fonoau
 Módulos: Gestão/Agenda, Atividades clínicas por IA, Teleatendimento, Prontuário SOAP, Relatórios PDF, Copiloto científico, **Análise Acústica Vocal (Praat)**, **Desafios Vocais Interativos**.
 
 ## User Choices
-- IA: **Claude Sonnet 4.5** (via Emergent LLM Key)
-- Auth: **Google Social Login (Emergent-managed)**
+- IA: **Claude Sonnet 4.5** (via OpenRouter/Anthropic — chaves próprias em env)
+- Auth: **Google OAuth próprio** (authorization code + PKCE, backend) + e-mail/senha; beta fechado por convite
 - Object Storage: **Google Cloud Storage plugável** (fallback local disk)
 - Design: **Clean claro premium** (off-white #FAF9F6 + acento Terracota #D46F54)
 
@@ -21,7 +21,7 @@ Módulos: Gestão/Agenda, Atividades clínicas por IA, Teleatendimento, Prontuá
 - Auth Google, cadastro de pacientes, agenda, dashboard, atividades IA, SOAP, relatórios PDF, copiloto, portal paciente.
 
 ### V2 — Análise Acústica Vocal (Jul 2026)
-- **CORS Hardening**: origens explícitas, regex apenas `*.preview.emergentagent.com`, métodos/headers restritos.
+- **CORS Hardening**: origens explícitas via `CORS_ORIGINS` (sem wildcard/regex), métodos/headers restritos.
 - **Storage abstraction** (`backend/storage.py`): `LocalStorage` (padrão) e `GCSStorage` plugáveis via `GCS_BUCKET_NAME` env.
 - **Análise Acústica** (`backend/voice_analysis.py`) com **praat-parselmouth**: F0 médio/desvio, jitter local, shimmer local, HNR, F1/F2/F3, intensidade, CPP, tempo de fonação, duração.
 - **Endpoints Voice Lab**: POST `/api/voice/upload`, GET `/api/voice/analyses[/id]`, DELETE `/api/voice/analyses/{id}`, GET `/api/voice/audio/{id}`, POST `/api/voice/analyses/{id}/report` (SSE laudo Claude Sonnet 4.5).
@@ -53,4 +53,4 @@ Módulos: Gestão/Agenda, Atividades clínicas por IA, Teleatendimento, Prontuá
 - Assinatura digital nos laudos
 
 ## Test Credentials
-Ver `/app/memory/test_credentials.md`.
+Credenciais de teste nunca são commitadas; ver gerenciador de segredos do time.

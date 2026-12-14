@@ -13,7 +13,8 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-LOCAL_STORAGE_DIR = Path(os.environ.get("LOCAL_STORAGE_DIR", "/app/backend/storage_data"))
+LOCAL_STORAGE_DIR = Path(os.environ.get(
+    "LOCAL_STORAGE_DIR", str(Path(__file__).resolve().parent / "storage_data")))
 GCS_BUCKET_NAME = os.environ.get("GCS_BUCKET_NAME")
 
 
@@ -24,27 +25,33 @@ class LocalStorage:
         self.base_dir = base_dir
         self.base_dir.mkdir(parents=True, exist_ok=True)
 
+    def _safe(self, key: str) -> Path:
+        target = (self.base_dir / key).resolve()
+        if not str(target).startswith(str(self.base_dir.resolve())):
+            raise ValueError("storage key fora do diretório permitido")
+        return target
+
     def save_bytes(self, key: str, data: bytes) -> str:
-        target = self.base_dir / key
+        target = self._safe(key)
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("wb") as f:
             f.write(data)
         return str(target)
 
     def read_bytes(self, key: str) -> bytes:
-        target = self.base_dir / key
+        target = self._safe(key)
         if not target.exists():
             raise FileNotFoundError(key)
         return target.read_bytes()
 
     def local_path(self, key: str) -> str:
-        return str(self.base_dir / key)
+        return str(self._safe(key))
 
     def exists(self, key: str) -> bool:
-        return (self.base_dir / key).exists()
+        return self._safe(key).exists()
 
     def delete(self, key: str) -> None:
-        target = self.base_dir / key
+        target = self._safe(key)
         target.unlink(missing_ok=True)
 
 

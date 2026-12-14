@@ -21,8 +21,8 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE_URL:
-    fe = Path("/app/frontend/.env").read_text()
-    for line in fe.splitlines():
+    fe_path = Path(__file__).resolve().parents[2] / "frontend" / ".env"
+    for line in (fe_path.read_text().splitlines() if fe_path.exists() else []):
         if line.startswith("REACT_APP_BACKEND_URL="):
             BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
             break
@@ -32,7 +32,7 @@ OTHER_TOKEN = "test_session_other_002"
 DOCTOR_USER_ID = "user_test_doctor_001"
 PATIENT_ID = "pat_test_001"
 
-STORAGE_ROOT = Path("/app/backend/storage_data")
+STORAGE_ROOT = Path(__file__).resolve().parents[1] / "storage_data"
 
 EXPECTED_CATALOG_IDS = {
     "sustained_vowel", "mpt", "ddk_pataka",

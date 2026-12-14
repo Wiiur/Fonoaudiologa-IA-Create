@@ -2,6 +2,8 @@ import os
 import re
 import uuid
 import hashlib
+import hmac
+import secrets
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, Literal
@@ -10,11 +12,19 @@ from fastapi import HTTPException, Cookie, Header
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 
+try:
+    import bcrypt
+except ImportError:  # pragma: no cover
+    bcrypt = None
+
 # ==========================================
 # 1. VARIÁVEIS DE AMBIENTE E BANCO DE DADOS
 # ==========================================
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
+
+APP_ENV = os.getenv("APP_ENV", "production").lower()
+IS_DEV = APP_ENV in {"development", "dev", "local", "test"}
 
 ASAAS_API_URL = os.getenv("ASAAS_API_URL", os.getenv("ASAAS_BASE_URL", "https://sandbox.asaas.com/api/v3"))
 ASAAS_API_KEY = os.getenv("ASAAS_API_KEY", "")
@@ -22,20 +32,72 @@ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 
-# Chave Mestre exclusiva para você (Dev) cadastrar doutores no Beta
-ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "vox_admin_master_2026")
-ALLOW_DEV_BYPASS = os.getenv("ALLOW_DEV_BYPASS", "true").lower() == "true"
+# Sem default: se não estiver configurada, rotas admin ficam desabilitadas (503).
+# O valor antigo que estava no código deve ser considerado comprometido e rotacionado.
+ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "")
+# Bypass de desenvolvimento: desligado por padrão e só funciona fora de produção.
+ALLOW_DEV_BYPASS = IS_DEV and os.getenv("ALLOW_DEV_BYPASS", "false").lower() == "true"
 
 mongo_url = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ.get("DB_NAME", "fono_db")]
 
 def hash_password(password: str) -> str:
-    """Gera hash SHA-256 seguro para senhas de acesso ao Beta"""
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+    """Hash de senha com bcrypt (salt aleatório, custo adaptativo)."""
+    if bcrypt is None:
+        raise RuntimeError("bcrypt não instalado; impossível armazenar senha com segurança")
+    return bcrypt.hashpw(password.encode("utf-8")[:72], bcrypt.gensalt(rounds=12)).decode("utf-8")
+
+def verify_password(password: str, stored: Optional[str]) -> bool:
+    """Verifica bcrypt e, só para migração, o SHA-256 legado sem salt."""
+    if not password or not stored:
+        return False
+    if stored.startswith(("$2a$", "$2b$", "$2y$")):
+        if bcrypt is None:
+            return False
+        try:
+            return bcrypt.checkpw(password.encode("utf-8")[:72], stored.encode("utf-8"))
+        except ValueError:
+            return False
+    legacy = hashlib.sha256(password.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(legacy, stored)
+
+def password_needs_rehash(stored: Optional[str]) -> bool:
+    return bool(stored) and not stored.startswith(("$2a$", "$2b$", "$2y$"))
+
+def hash_token(token: str) -> str:
+    """Tokens de sessão são aleatórios de alta entropia; guardamos só o hash."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+def new_session_token() -> str:
+    return f"sess_{secrets.token_urlsafe(32)}"
+
+def encrypt_secret(value: Optional[str]) -> Optional[str]:
+    """Criptografa segredos em repouso (Fernet). Requer ENCRYPTION_KEY em produção."""
+    if not value:
+        return value
+    key = os.getenv("ENCRYPTION_KEY", "")
+    if not key:
+        if not IS_DEV:
+            raise RuntimeError("ENCRYPTION_KEY não configurada; recusando guardar segredo em texto puro")
+        return value
+    from cryptography.fernet import Fernet
+    return "enc:" + Fernet(key.encode()).encrypt(value.encode()).decode()
+
+def decrypt_secret(value: Optional[str]) -> Optional[str]:
+    if not value or not value.startswith("enc:"):
+        return value
+    key = os.getenv("ENCRYPTION_KEY", "")
+    if not key:
+        raise RuntimeError("ENCRYPTION_KEY necessária para ler segredo criptografado")
+    from cryptography.fernet import Fernet
+    return Fernet(key.encode()).decrypt(value[4:].encode()).decode()
+
+def email_query(email: str) -> dict:
+    return {"$regex": f"^{re.escape(email.strip().lower())}$", "$options": "i"}
 
 # ==========================================
-# 2. MODELO DE USUÁRIO E AUTENTICAÇÃO
+# 2. MODELO DE USUÁRIO, TENANT (CLÍNICA) E AUTENTICAÇÃO
 # ==========================================
 class User(BaseModel):
     user_id: str
@@ -43,44 +105,104 @@ class User(BaseModel):
     name: str
     picture: Optional[str] = None
     role: str = "doctor"
+    # Tenant: toda clínica é um namespace isolado. Para o titular, clinic_id
+    # nasce igual ao user_id; equipe/pacientes herdam o clinic_id do titular.
+    clinic_id: Optional[str] = None
+    owner_user_id: Optional[str] = None
+    patient_id: Optional[str] = None
+    status: Optional[str] = None
     crfa_number: Optional[str] = None
     crfa_state: Optional[str] = None
     professional_name: Optional[str] = None
+    # Permissões da equipe (secretária): agenda/clinical/financial. Sem isto
+    # /auth/me descartava as permissões e a secretária ficava só no dashboard.
+    permissions: Optional[dict] = None
+    isOwner: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+def tenant_id(user: "User") -> str:
+    return user.clinic_id or user.owner_user_id or user.user_id
+
+def tenant_filter(user: "User", extra: Optional[dict] = None) -> dict:
+    """Filtro obrigatório de isolamento entre clínicas.
+
+    Documentos novos carregam clinic_id; documentos legados são alcançados
+    pelo owner_user_id do titular da clínica (migração em scripts/). Nunca
+    retorna documentos de outra clínica.
+    """
+    tid = tenant_id(user)
+    scope = {"$or": [{"clinic_id": tid}, {"owner_user_id": tid}]}
+    if extra:
+        return {"$and": [extra, scope]}
+    return scope
+
+def stamp_tenant(doc: dict, user: "User") -> dict:
+    doc.setdefault("clinic_id", tenant_id(user))
+    doc.setdefault("owner_user_id", tenant_id(user))
+    return doc
+
+def require_roles(user: "User", *roles: str) -> None:
+    if user.role not in roles:
+        raise HTTPException(status_code=403, detail="Permissão insuficiente para esta ação.")
+
+def _session_expired(session: dict) -> bool:
+    exp = session.get("expires_at")
+    if not exp:
+        return True
+    try:
+        dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt <= datetime.now(timezone.utc)
+    except ValueError:
+        return True
+
+async def _user_from_session(token: str) -> Optional[User]:
+    session = await db.user_sessions.find_one({"session_token_hash": hash_token(token)}, {"_id": 0})
+    if not session:
+        # Sessões legadas (token em texto puro): aceita uma vez e migra p/ hash.
+        session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+        if session:
+            await db.user_sessions.update_one(
+                {"session_token": token},
+                {"$set": {"session_token_hash": hash_token(token)}, "$unset": {"session_token": ""}},
+            )
+    if not session or _session_expired(session):
+        return None
+    user_doc = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0, "password_hash": 0, "password": 0})
+    if user_doc:
+        if user_doc.get("status") == "blocked":
+            return None
+        user_doc.setdefault("clinic_id", user_doc.get("owner_user_id") or user_doc["user_id"])
+        return User(**user_doc)
+    member = await db.team.find_one({"id": session["user_id"]}, {"_id": 0, "password": 0, "password_hash": 0})
+    if member and member.get("status") == "Ativo":
+        return User(
+            user_id=member["id"], email=member.get("email", ""), name=member.get("name", ""),
+            role="secretary", clinic_id=member.get("clinic_id") or member.get("owner_user_id"),
+            owner_user_id=member.get("owner_user_id"),
+            permissions=member.get("permissions") or {},
+            isOwner=bool(member.get("isOwner")),
+        )
+    return None
 
 async def get_current_user(
     session_token: Optional[str] = Cookie(default=None),
     authorization: Optional[str] = Header(default=None),
-    dev_user_id: Optional[str] = Header(default=None, alias="user-id"),
 ) -> User:
-    # 1. PRIORIDADE MÁXIMA: Token de Sessão Real (Cookie ou Bearer Token)
     token = session_token
     if not token and authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ", 1)[1]
-
+        token = authorization.split(" ", 1)[1].strip()
     if token:
-        session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
-        if session:
-            user_doc = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
-            if user_doc:
-                # Restaura automaticamente para 'doctor' no banco caso tenha virado 'patient' nos testes
-                if user_doc.get("role") != "doctor":
-                    await db.users.update_one({"user_id": user_doc["user_id"]}, {"$set": {"role": "doctor"}})
-                user_doc["role"] = "doctor"
-                return User(**user_doc)
-
-    # 2. FALLBACK AUTOMÁTICO PARA AMBIENTE DE DESENVOLVIMENTO / TCC
-    first_doc = await db.users.find_one({"role": "doctor"}, {"_id": 0}) or await db.users.find_one({}, {"_id": 0})
-    if first_doc:
-        first_doc["role"] = "doctor"
-        return User(**first_doc)
-
-    return User(
-        user_id=dev_user_id or "user_dev_master",
-        role="doctor",
-        email="dev@clinica.com",
-        name="Willian Rafael de Oliveira"
-    )
+        user = await _user_from_session(token)
+        if user:
+            return user
+    if ALLOW_DEV_BYPASS:
+        # Somente desenvolvimento local explícito (APP_ENV=development +
+        # ALLOW_DEV_BYPASS=true). Nunca em produção.
+        return User(user_id="user_dev_local", clinic_id="user_dev_local",
+                    role="doctor", email="dev@localhost", name="Dev Local")
+    raise HTTPException(status_code=401, detail="Não autenticado. Faça login para continuar.")
 
 # ==========================================
 # 3. MÓDULO DE SEGURANÇA, LGPD E AUDITORIA
@@ -171,6 +293,7 @@ async def log_audit_access(
         log_doc = {
             "log_id": f"log_{now_utc.strftime('%Y%m%d%H%M%S%f')}",
             "owner_user_id": resolved_owner_id,
+            "clinic_id": resolved_owner_id,
             "actor_name": actor_name,
             "actor_email": actor_email,
             "actor_role": role_label,
@@ -187,18 +310,19 @@ async def log_audit_access(
         print(f"⚠️ Erro ao gravar log de auditoria: {e}")
 
 async def verify_patient_ownership(patient_id: str, current_user: User):
-    patient = await db.patients.find_one({
-        "$or": [{"_id": patient_id}, {"id": patient_id}, {"patient_id": patient_id}]
-    })
+    """Paciente só é acessível dentro da própria clínica (ou pelo próprio paciente)."""
+    patient = await db.patients.find_one(
+        tenant_filter(current_user, {"$or": [{"patient_id": patient_id}, {"id": patient_id}]})
+    )
     if not patient:
-        patient = await db.patients.find_one({})
-    if not patient:
-        raise HTTPException(status_code=404, detail="Paciente não encontrado no banco de dados.")
+        raise HTTPException(status_code=404, detail="Paciente não encontrado.")
+    if current_user.role == "patient" and patient.get("linked_user_id") != current_user.user_id:
+        raise HTTPException(status_code=404, detail="Paciente não encontrado.")
     return patient
 
 async def fetch_formatted_audit_logs(user, category: str = None, search: str = None, limit: int = 150):
     """Busca e formata os logs de auditoria no fuso horário de Brasília."""
-    raw_logs = await db.audit_logs.find({}).sort("timestamp", -1).limit(limit).to_list(limit)
+    raw_logs = await db.audit_logs.find(tenant_filter(user)).sort("timestamp", -1).limit(limit).to_list(limit)
     formatted_logs = []
 
     for item in raw_logs:

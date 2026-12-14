@@ -15,10 +15,13 @@ export const API = axios.create({
 // 2. Exporta o api minúsculo (Para agradar a nossa nova tela Patients.jsx)
 export const api = API;
 
-// 3. HACK DE DESENVOLVEDOR: Injetamos o usuário falso para a nuvem não bloquear
-API.interceptors.request.use((config) => {
-  config.headers['user-id'] = 'doc_mock_123';
-  return config;
-});
+// Autenticação real: cookie de sessão HttpOnly (withCredentials) ou Bearer
+// token salvo no login. Nenhum usuário mock é injetado.
 
 export default API;
+export const BACKEND_URL_EXPORT = BACKEND_URL;
+
+// Login Google: fluxo OAuth próprio no backend (authorization code + PKCE).
+// `next` é um caminho relativo interno validado server-side.
+export const googleLoginUrl = (next = "/dashboard") =>
+  `${BACKEND_URL}/api/auth/google/start?next=${encodeURIComponent(next)}`;

@@ -1,314 +1,435 @@
-import React, { useState, useEffect } from "react";
+import { VERSION_LABEL } from "@/constants/version";
+import React, { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
-import { 
-  Calendar, Mic, BookHeart, User, Download, Play, 
-  CheckCircle2, ChevronRight, Activity, Bell, LayoutTemplate,
-  LogOut, Settings, X, AudioLines, BellRing, Smartphone, MessageSquare
+import {
+  Calendar, Mic, BookHeart, User, Download, Play, CheckCircle2,
+  ChevronRight, Bell, LogOut, Settings, X, AudioLines, MessageSquare,
+  Type, ShieldCheck, Pause,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
+/* "A voz como linha": a onda semanal é identidade, progresso e feedback.
+   Paleta: tinta #173F35, pinho #0E6B5C, coral #C7512F (ação), ocre #E9A13B. */
+const INK = "#173F35", PINE = "#0E6B5C", CORAL = "#C7512F", OCHRE = "#E9A13B";
+const MIST = "#EEF3F0", SAGE = "#DCE8E1", TEXT2 = "#46524D", LINE = "#D8E0DA";
+
+function WeekWave({ activities }) {
+  // Altura da barra = treinos concluídos naquele dia da semana (dados reais).
+  const days = useMemo(() => {
+    const totals = Array(7).fill(0), done = Array(7).fill(0);
+    activities.forEach((a) => (a.days_completed || []).forEach((d, i) => {
+      if (i < 7) { totals[i] += 1; if (d) done[i] += 1; }
+    }));
+    return totals.map((t, i) => ({ ratio: t ? done[i] / t : 0, has: t > 0 }));
+  }, [activities]);
+  const doneDays = days.filter((d) => d.ratio > 0).length;
+  const labels = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+  return (
+    <section aria-label={`Sua semana: treino feito em ${doneDays} de 7 dias`} className="py-2">
+      <div className="flex items-end justify-between gap-2 h-20" aria-hidden="true">
+        {days.map((d, i) => (
+          <div key={i} className="flex-1 flex flex-col items-center gap-2">
+            <div className="w-full max-w-[34px] rounded-t-md transition-all duration-500"
+              style={{ height: `${14 + d.ratio * 52}px`,
+                       background: d.ratio > 0 ? OCHRE : SAGE }} />
+            <span className="text-[13px]" style={{ color: TEXT2 }}>{labels[i]}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-[15px] mt-1" style={{ color: TEXT2 }}>
+        {doneDays === 0 ? "Sua semana começa com o treino de hoje."
+          : `Você treinou em ${doneDays} ${doneDays === 1 ? "dia" : "dias"} desta semana. Continue no seu ritmo.`}
+      </p>
+    </section>
+  );
+}
+
 export default function PatientPortal() {
   const { logout } = useAuth();
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState("home");
-  
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [selectedDiary, setSelectedDiary] = useState(null);
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [diaryStep, setDiaryStep] = useState(0);
   const [diaryAnswers, setDiaryAnswers] = useState({});
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [textScale, setTextScale] = useState(
+    () => Number(localStorage.getItem("@vox_text_scale")) || 1);
   const [notifSettings, setNotifSettings] = useState({
-    whatsapp: true, sessionReminders: true, diaryAlerts: true, vocalTips: false
-  });
-
-  const [showInstallPrompt, setShowInstallPrompt] = useState(true);
+    whatsapp: true, sessionReminders: true, diaryAlerts: true, vocalTips: false });
+  const [showInstall, setShowInstall] = useState(
+    () => !localStorage.getItem("@vox_install_dismissed"));
   const [deferredPrompt, setDeferredPrompt] = useState(null);
 
   useEffect(() => {
-    const handler = (e) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      setShowInstallPrompt(true);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    const handler = (e) => { e.preventDefault(); setDeferredPrompt(e); };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
+  useEffect(() => { localStorage.setItem("@vox_text_scale", String(textScale)); }, [textScale]);
 
-  const handleInstallApp = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') setShowInstallPrompt(false);
-      setDeferredPrompt(null);
-    } else {
-      toast.info("Para instalar o app", { description: "Toque nos 3 pontinhos do navegador e selecione 'Adicionar à tela inicial'." });
-    }
-  };
-
-  const { data: dashboardData, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["patient_portal_dashboard"],
-    queryFn: async () => (await api.get("/portal/dashboard")).data
+    queryFn: async () => (await api.get("/portal/dashboard")).data,
   });
-
-  useEffect(() => {
-    if (dashboardData) {
-      const count = (dashboardData.nextSession ? 1 : 0) + (dashboardData.diaries?.length || 0);
-      const lastRead = localStorage.getItem("@vox_notif_read");
-      if (!lastRead || parseInt(lastRead) < count) setUnreadNotifications(count);
-      
-      if (dashboardData.settings && Object.keys(dashboardData.settings).length > 0) {
-        setNotifSettings(dashboardData.settings);
-      }
-    }
-  }, [dashboardData]);
+  useEffect(() => { if (data?.settings) setNotifSettings(data.settings); }, [data]);
 
   const completeActivity = useMutation({
-    mutationFn: async (activity) => await api.post('/portal/activities/complete', { activity_id: activity.id || activity.activity_id, title: activity.title }),
+    mutationFn: (a) => api.post("/portal/activities/complete",
+      { activity_id: a.id || a.activity_id, title: a.title }),
     onSuccess: () => {
-      toast.success("Treino registrado! O fonoaudiólogo foi avisado.");
+      toast.success("Treino registrado. Sua clínica já pode ver.");
       setSelectedActivity(null);
       qc.invalidateQueries({ queryKey: ["patient_portal_dashboard"] });
-    }
+    },
+    onError: () => toast.error("Não foi possível registrar. Tente de novo."),
   });
-
   const submitDiary = useMutation({
-    mutationFn: async (diary) => await api.post('/portal/diaries/submit', { diary_id: diary.id, title: diary.title, answers: diaryAnswers }),
+    mutationFn: (d) => api.post("/portal/diaries/submit",
+      { diary_id: d.id, title: d.title, answers: diaryAnswers }),
     onSuccess: () => {
-      toast.success("Respostas enviadas com sucesso para a clínica!");
-      setSelectedDiary(null);
-      setDiaryAnswers({});
+      toast.success("Diário enviado para a clínica.");
+      setSelectedDiary(null); setDiaryAnswers({}); setDiaryStep(0);
       qc.invalidateQueries({ queryKey: ["patient_portal_dashboard"] });
     },
-    onError: () => toast.error("Erro ao enviar respostas do diário.")
+    onError: () => toast.error("Erro ao enviar o diário."),
   });
-
   const saveSettings = useMutation({
-    mutationFn: async (settings) => await api.post('/portal/settings', settings),
-    onSuccess: (_, variables) => {
-      toast.success("Preferências salvas com sucesso!");
-      qc.setQueryData(["patient_portal_dashboard"], (oldData) => oldData ? { ...oldData, settings: variables } : oldData);
-      setIsSettingsOpen(false);
-    },
-    onError: () => toast.error("Ocorreu um erro ao salvar as configurações.")
+    mutationFn: (s) => api.post("/portal/settings", s),
+    onSuccess: () => { toast.success("Preferências salvas."); setIsSettingsOpen(false); },
+    onError: () => toast.error("Erro ao salvar as preferências."),
   });
-
-  const handleOpenNotifications = () => {
-    setIsNotificationsOpen(true);
-    setUnreadNotifications(0); 
-    const totalCurrent = (dashboardData?.nextSession ? 1 : 0) + (dashboardData?.diaries?.length || 0);
-    localStorage.setItem("@vox_notif_read", totalCurrent.toString());
-  };
-
-  const getInitial = (name) => name ? name.charAt(0).toUpperCase() : "P";
-  const formatSessionDate = (dateString) => {
-    if (!dateString) return "Data a definir";
-    const date = new Date(dateString);
-    const dataFormatada = date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' });
-    return `${dataFormatada.charAt(0).toUpperCase() + dataFormatada.slice(1)} · ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-  };
 
   if (isLoading) return (
-    <div className="min-h-screen bg-stone-50 flex items-center justify-center flex-col gap-4">
-      <Activity size={32} className="text-[#D46F54] animate-pulse" />
-      <p className="text-stone-500 text-sm font-bold animate-pulse">Sincronizando seus dados...</p>
-    </div>
-  );
+    <div className="min-h-screen flex items-center justify-center" style={{ background: MIST }}>
+      <p className="text-[17px]" style={{ color: INK }}>Carregando seus treinos…</p>
+    </div>);
+  if (isError) return (
+    <div className="min-h-screen flex items-center justify-center px-6" style={{ background: MIST }}>
+      <p className="text-[17px] text-center" style={{ color: INK }}>
+        Não conseguimos carregar seus dados. Verifique a conexão e recarregue a página.</p>
+    </div>);
 
-  const { patient, nextSession, diaries = [], activities = [] } = dashboardData || {};
+  const { patient, nextSession, diaries = [], activities = [] } = data || {};
+  const today = activities[0];
+  const fmtSession = (v) => v ? new Date(v).toLocaleString("pt-BR",
+    { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : null;
+  const fontSize = `${17 * textScale}px`;
+
+  const nav = [
+    { id: "home", icon: Calendar, label: "Hoje" },
+    { id: "activities", icon: Mic, label: "Treinos" },
+    { id: "diary", icon: BookHeart, label: "Diário" },
+    { id: "profile", icon: User, label: "Perfil" },
+  ];
 
   return (
-    <div className="min-h-screen bg-stone-50 pb-24 font-sans animate-in fade-in duration-500 relative">
-      
-      {showInstallPrompt && (
-        <div className="bg-[#D46F54] text-white px-4 py-3 flex items-center justify-between shadow-md relative z-50">
-          <div className="flex items-center gap-3">
-            <div className="bg-white p-1.5 rounded-lg text-[#D46F54]"><Download size={18} /></div>
-            <div className="text-sm"><p className="font-bold">Instalar Aplicativo</p><p className="text-[10px] opacity-90">Acesso rápido na tela inicial</p></div>
-          </div>
-          <button onClick={handleInstallApp} className="bg-white text-[#D46F54] text-xs font-bold px-3 py-1.5 rounded-full shadow-sm">Instalar</button>
-        </div>
-      )}
-
-      {activeTab === "home" && (
-        <header className="bg-white px-6 py-5 rounded-b-[2rem] shadow-sm mb-6 relative animate-in fade-in slide-in-from-top-4">
-          <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-3">
-               <div className="w-10 h-10 rounded-full bg-[#F3E7E4] flex items-center justify-center text-[#D46F54] font-bold text-lg shadow-sm">{getInitial(patient?.first_name)}</div>
-               <div><h1 className="text-base font-bold text-stone-800">Olá, {patient?.first_name || "Paciente"}! 👋</h1><p className="text-[10px] text-stone-500 uppercase tracking-widest mt-0.5">Sua jornada vocal</p></div>
-            </div>
-            <button onClick={handleOpenNotifications} className="relative p-2 text-stone-400 hover:text-[#D46F54] transition-colors bg-stone-50 hover:bg-[#F3E7E4] rounded-full active:scale-95">
-               <Bell size={20} />
-               {unreadNotifications > 0 && <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-white rounded-full"></span>}
-            </button>
-          </div>
-
-          <div className="bg-gradient-to-br from-stone-900 to-stone-800 rounded-2xl p-5 text-white shadow-xl relative overflow-hidden">
-             <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl -translate-y-1/2 translate-x-1/4"></div>
-             <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest mb-1.5">Próxima Sessão</p>
-             {nextSession ? (
-               <><h2 className="text-xl font-heading font-bold mb-4">{formatSessionDate(nextSession.start_time)}</h2><div className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-400/10 w-fit px-3 py-1.5 rounded-full border border-emerald-400/20"><CheckCircle2 size={14} /> Confirmado</div></>
-             ) : (
-               <><h2 className="text-lg font-heading font-bold mb-4 text-stone-300">Nenhuma sessão marcada</h2><div className="flex items-center gap-1.5 text-xs font-medium text-amber-400 bg-amber-400/10 w-fit px-3 py-1.5 rounded-full border border-amber-400/20">Fale com a recepção</div></>
-             )}
-          </div>
+    <div className="min-h-screen pb-28" style={{ background: MIST, color: INK, fontSize }}>
+      <div className="mx-auto w-full max-w-2xl px-5">
+        <header className="pt-8 pb-2">
+          <p className="text-[15px]" style={{ color: TEXT2 }}>VoxIntelligence</p>
+          <h1 className="font-heading text-[32px] leading-tight font-bold">
+            Olá, {patient?.first_name || "paciente"}</h1>
         </header>
-      )}
 
-      <main className="px-6 space-y-6 pt-4">
-        {activeTab === "home" && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <h3 className="font-bold text-stone-800 mb-4 flex items-center gap-2"><Activity size={18} className="text-[#D46F54]" /> Atividades de Hoje</h3>
-            {activities.length === 0 ? (
-              <div className="bg-white rounded-2xl p-6 text-center text-stone-400 text-xs italic border border-stone-100 mb-4">Nenhum exercício pendente para hoje.</div>
-            ) : (
-              activities.slice(0, 2).map((act) => (
-                <div key={act.id} onClick={() => setSelectedActivity(act)} className="bg-white rounded-2xl p-4 shadow-sm border border-stone-100 flex items-center justify-between mb-4 hover:border-indigo-300 transition-colors cursor-pointer active:scale-95">
-                  <div className="flex items-center gap-4"><div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-xl flex items-center justify-center shrink-0"><Play size={20} className="ml-1" /></div><div><h4 className="text-sm font-bold text-stone-800">{act.title}</h4><p className="text-xs text-stone-500 mt-0.5 line-clamp-1">{act.desc || act.description}</p></div></div><ChevronRight size={20} className="text-stone-300" />
-                </div>
-              ))
-            )}
-            {diaries.length > 0 && (
-              <div onClick={() => setActiveTab("diary")} className="bg-rose-50/50 rounded-2xl p-4 shadow-sm border border-rose-100 flex items-center justify-between cursor-pointer active:scale-95 transition-transform group">
-                <div className="flex items-center gap-4"><div className="w-12 h-12 bg-rose-100 text-rose-500 rounded-xl flex items-center justify-center shrink-0"><BookHeart size={20} /></div><div><h4 className="text-sm font-bold text-rose-900">Lembrete de Diário</h4><p className="text-xs text-rose-600/80 font-medium mt-0.5">Você tem {diaries.length} questionário(s) disponível(is)</p></div></div><ChevronRight size={20} className="text-rose-300" />
-              </div>
-            )}
+        {showInstall && deferredPrompt && (
+          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 my-3"
+               style={{ background: SAGE }}>
+            <p className="text-[15px]">Instale o app para abrir seus treinos mais rápido.</p>
+            <div className="flex gap-2 shrink-0">
+              <button className="min-h-[48px] px-4 rounded-lg text-white font-bold"
+                style={{ background: PINE }}
+                onClick={async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; setShowInstall(false); }}>
+                Instalar</button>
+              <button aria-label="Fechar aviso de instalação" className="min-h-[48px] min-w-[48px]"
+                onClick={() => { localStorage.setItem("@vox_install_dismissed", "1"); setShowInstall(false); }}>
+                <X size={20} /></button>
+            </div>
           </div>
+        )}
+
+        {activeTab === "home" && (
+          <main>
+            <WeekWave activities={activities} />
+            {today ? (
+              <section aria-label="Treino de hoje" className="rounded-2xl p-6 mt-4 text-white"
+                       style={{ background: INK }}>
+                <p className="text-[15px]" style={{ color: OCHRE }}>Treino de hoje</p>
+                <h2 className="font-heading text-[26px] font-bold leading-snug mt-1">{today.title}</h2>
+                <p className="mt-2 text-[16px] leading-relaxed" style={{ color: SAGE }}>
+                  {today.description || today.desc || "Exercício prescrito pela sua clínica."}</p>
+                <button onClick={() => setSelectedActivity(today)}
+                  className="mt-5 w-full min-h-[60px] rounded-xl text-white text-[18px] font-bold flex items-center justify-center gap-2"
+                  style={{ background: CORAL }}>
+                  <Play size={22} aria-hidden /> Começar o treino
+                </button>
+                <p className="mt-3 text-[14px] flex items-center gap-2" style={{ color: SAGE }}>
+                  <Pause size={16} aria-hidden /> Se doer ou cansar muito, pare e avise a clínica.</p>
+              </section>
+            ) : (
+              <section className="rounded-2xl p-6 mt-4 bg-white" style={{ border: `1px solid ${LINE}` }}>
+                <h2 className="font-heading text-[22px] font-bold">Nenhum treino para hoje</h2>
+                <p className="mt-1" style={{ color: TEXT2 }}>
+                  Descanse a voz. Novos exercícios aparecem aqui quando a clínica prescrever.</p>
+              </section>
+            )}
+
+            {activities.length > 1 && (
+              <section aria-label="Outros treinos" className="mt-6">
+                <h2 className="font-heading text-[20px] font-bold mb-2">Também nesta semana</h2>
+                {activities.slice(1).map((a) => (
+                  <button key={a.id} onClick={() => setSelectedActivity(a)}
+                    className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[64px]"
+                    style={{ border: `1px solid ${LINE}` }}>
+                    <span><span className="font-bold block">{a.title}</span>
+                      <span className="text-[14px]" style={{ color: TEXT2 }}>
+                        {(a.days_completed || []).filter(Boolean).length} de {(a.days_completed || []).length || 7} dias feitos</span></span>
+                    <ChevronRight size={22} aria-hidden style={{ color: TEXT2 }} />
+                  </button>
+                ))}
+              </section>
+            )}
+
+            {diaries.length > 0 && (
+              <button onClick={() => setActiveTab("diary")}
+                className="w-full text-left bg-white rounded-xl px-5 py-4 mt-2 flex items-center justify-between min-h-[64px]"
+                style={{ border: `1px solid ${LINE}` }}>
+                <span className="flex items-center gap-3">
+                  <BookHeart size={24} aria-hidden style={{ color: PINE }} />
+                  <span><span className="font-bold block">Diário da clínica</span>
+                    <span className="text-[14px]" style={{ color: TEXT2 }}>
+                      {diaries.length} questionário{diaries.length > 1 ? "s" : ""} esperando você</span></span>
+                </span>
+                <ChevronRight size={22} aria-hidden style={{ color: TEXT2 }} />
+              </button>
+            )}
+
+            <section aria-label="Próxima sessão" className="mt-8 mb-4">
+              <h2 className="font-heading text-[20px] font-bold mb-3">Próxima sessão</h2>
+              <div className="flex gap-4">
+                <div className="flex flex-col items-center" aria-hidden>
+                  <span className="w-3 h-3 rounded-full mt-2" style={{ background: OCHRE }} />
+                  <span className="w-px flex-1" style={{ background: LINE }} />
+                </div>
+                <div className="pb-2">
+                  {nextSession ? (<>
+                    <p className="font-bold text-[18px] capitalize">{fmtSession(nextSession.start_time || nextSession.start)}</p>
+                    <p className="flex items-center gap-2 mt-1" style={{ color: TEXT2 }}>
+                      <CheckCircle2 size={18} aria-hidden style={{ color: PINE }} />
+                      {nextSession.mode === "telehealth" ? "Teleatendimento" : "Na clínica"}</p>
+                  </>) : <p style={{ color: TEXT2 }}>Nenhuma sessão marcada. Fale com a recepção da clínica.</p>}
+                </div>
+              </div>
+            </section>
+          </main>
         )}
 
         {activeTab === "activities" && (
-           <div className="animate-in fade-in slide-in-from-bottom-4">
-             <h2 className="font-heading text-2xl font-bold text-stone-800 mb-1">Seus Treinos</h2>
-             <p className="text-xs text-stone-500 mb-6">Exercícios recomendados pela clínica.</p>
-             <div className="space-y-4">
-               {activities.length === 0 ? (
-                 <div className="text-center p-8 border-2 border-dashed border-stone-200 rounded-2xl text-stone-400 text-sm">Nenhum treino prescrito no momento.</div>
-               ) : activities.map((act) => (
-                 <div key={act.id} onClick={() => setSelectedActivity(act)} className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm flex items-center justify-between cursor-pointer active:scale-95 transition-transform">
-                   <div className="flex items-center gap-4"><div className="w-12 h-12 bg-indigo-50 text-indigo-500 rounded-xl flex items-center justify-center shrink-0"><AudioLines size={20} /></div><div><h4 className="text-sm font-bold text-stone-800">{act.title}</h4><p className="text-[10px] text-stone-500 font-bold uppercase tracking-widest mt-0.5 line-clamp-1">{act.desc || act.description}</p></div></div><div className="w-8 h-8 rounded-full bg-stone-50 flex items-center justify-center border border-stone-100"><Play size={14} className="text-stone-400 ml-0.5" /></div>
-                 </div>
-               ))}
-             </div>
-           </div>
+          <main className="pt-4">
+            <h2 className="font-heading text-[26px] font-bold">Seus treinos</h2>
+            <WeekWave activities={activities} />
+            {activities.length === 0
+              ? <p style={{ color: TEXT2 }}>Nenhum treino prescrito no momento.</p>
+              : activities.map((a) => (
+                <button key={a.id} onClick={() => setSelectedActivity(a)}
+                  className="w-full text-left bg-white rounded-xl px-5 py-4 mb-3 flex items-center justify-between min-h-[72px]"
+                  style={{ border: `1px solid ${LINE}` }}>
+                  <span className="flex items-center gap-3">
+                    <AudioLines size={26} aria-hidden style={{ color: PINE }} />
+                    <span><span className="font-bold block">{a.title}</span>
+                      <span className="text-[14px]" style={{ color: TEXT2 }}>
+                        {(a.days_completed || []).filter(Boolean).length}/{(a.days_completed || []).length || 7} dias</span></span>
+                  </span>
+                  <Play size={22} aria-hidden style={{ color: CORAL }} />
+                </button>))}
+          </main>
         )}
 
         {activeTab === "diary" && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-             <div className="bg-[#F3E7E4] rounded-3xl p-6 text-center mb-6 shadow-inner"><div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm text-[#D46F54]"><BookHeart size={32} /></div><h3 className="font-bold text-stone-800 mb-1 text-lg">Diários Clínicos</h3><p className="text-xs text-stone-600 max-w-[250px] mx-auto leading-relaxed">Responda aos questionários para a IA monitorar sua evolução.</p></div>
-             <div className="space-y-4">
-               {diaries.length > 0 ? diaries.map((diary) => (
-                   <div key={diary.id} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col"><div className={`absolute left-0 top-0 bottom-0 w-1.5 ${diary.type === 'emocoes' ? 'bg-rose-400' : diary.type === 'fadiga' ? 'bg-amber-400' : 'bg-blue-400'}`}></div><div className="flex justify-between items-start mb-2"><h4 className="font-bold text-stone-800 text-sm max-w-[70%]">{diary.title}</h4><span className="bg-rose-100 text-rose-700 text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider">Pendente</span></div><p className="text-xs text-stone-500 mb-5 leading-relaxed">{diary.desc}</p><Button onClick={() => { setDiaryAnswers({}); setSelectedDiary(diary); }} className="w-full bg-stone-900 hover:bg-stone-800 text-white rounded-xl h-11 text-xs font-bold shadow-md transition-transform hover:scale-[1.02]">Responder Agora ({diary.questions?.length || 1} pgtas)</Button></div>
-               )) : <div className="text-center p-8 border-2 border-dashed border-stone-200 rounded-2xl"><LayoutTemplate size={32} className="text-stone-300 mx-auto mb-3" /><p className="font-bold text-stone-700 text-sm">Nenhum diário ativo</p></div>}
-             </div>
-          </div>
+          <main className="pt-4">
+            <h2 className="font-heading text-[26px] font-bold">Diário</h2>
+            <p className="mb-5" style={{ color: TEXT2 }}>
+              Suas respostas ajudam a clínica a acompanhar sua voz entre as sessões.</p>
+            {diaries.length === 0
+              ? <p style={{ color: TEXT2 }}>Nenhum diário ativo agora.</p>
+              : diaries.map((d) => (
+                <div key={d.id} className="bg-white rounded-xl p-5 mb-3" style={{ border: `1px solid ${LINE}` }}>
+                  <h3 className="font-bold text-[18px]">{d.title}</h3>
+                  {d.desc && <p className="mt-1" style={{ color: TEXT2 }}>{d.desc}</p>}
+                  <button className="mt-4 w-full min-h-[56px] rounded-xl text-white font-bold"
+                    style={{ background: PINE }}
+                    onClick={() => { setDiaryAnswers({}); setDiaryStep(0); setSelectedDiary(d); }}>
+                    Responder ({d.questions?.length || 1} perguntas)</button>
+                </div>))}
+          </main>
         )}
 
         {activeTab === "profile" && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <h2 className="font-heading text-2xl font-bold text-stone-800 mb-6">Seu Perfil</h2>
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-stone-100 text-center mb-6"><div className="w-20 h-20 rounded-full bg-[#D46F54] text-white flex items-center justify-center font-heading text-3xl font-bold mx-auto mb-4 shadow-lg shadow-[#D46F54]/20">{getInitial(patient?.first_name)}</div><h3 className="font-bold text-stone-800 text-lg">{patient?.name || "Paciente"}</h3><p className="text-xs text-stone-500 mt-1">{patient?.email}</p></div>
-            <div className="space-y-3">
-              <Button onClick={() => setIsSettingsOpen(true)} variant="outline" className="w-full justify-start h-14 rounded-xl font-bold text-stone-600 border-stone-200 hover:border-[#D46F54] hover:text-[#D46F54] transition-colors"><Settings size={18} className="mr-3" /> Configurações de Notificação</Button>
-              <Button onClick={() => logout()} variant="outline" className="w-full justify-start h-14 rounded-xl font-bold text-rose-600 border-rose-100 hover:bg-rose-50 hover:border-rose-200 transition-colors"><LogOut size={18} className="mr-3" /> Sair do Aplicativo</Button>
+          <main className="pt-4">
+            <h2 className="font-heading text-[26px] font-bold mb-4">Perfil</h2>
+            <div className="bg-white rounded-xl p-5 mb-4" style={{ border: `1px solid ${LINE}` }}>
+              <p className="font-bold text-[19px]">{patient?.name || "Paciente"}</p>
+              <p style={{ color: TEXT2 }}>{patient?.email}</p>
             </div>
-          </div>
+            <div className="bg-white rounded-xl p-5 mb-4" style={{ border: `1px solid ${LINE}` }}>
+              <p className="font-bold flex items-center gap-2"><Type size={20} aria-hidden /> Tamanho do texto</p>
+              <div className="flex gap-2 mt-3" role="group" aria-label="Tamanho do texto">
+                {[1, 1.125, 1.25].map((s) => (
+                  <button key={s} aria-pressed={textScale === s} onClick={() => setTextScale(s)}
+                    className="flex-1 min-h-[52px] rounded-lg font-bold"
+                    style={textScale === s
+                      ? { background: PINE, color: "#fff" }
+                      : { background: MIST, color: INK, border: `1px solid ${LINE}` }}>
+                    {s === 1 ? "Normal" : s === 1.125 ? "Grande" : "Maior"}</button>
+                ))}
+              </div>
+            </div>
+            <button onClick={() => setIsSettingsOpen(true)}
+              className="w-full bg-white rounded-xl px-5 min-h-[60px] mb-3 flex items-center gap-3 font-bold"
+              style={{ border: `1px solid ${LINE}` }}>
+              <Bell size={22} aria-hidden style={{ color: PINE }} /> Avisos e lembretes</button>
+            <p className="flex gap-2 text-[14px] px-1 mb-4" style={{ color: TEXT2 }}>
+              <ShieldCheck size={18} aria-hidden className="shrink-0" />
+              Seus dados de saúde são usados só pela sua clínica, conforme a LGPD.
+              Você pode pedir acesso ou correção à clínica.</p>
+            <button onClick={logout}
+              className="w-full bg-white rounded-xl px-5 min-h-[60px] flex items-center gap-3 font-bold"
+              style={{ border: `1px solid ${LINE}`, color: "#B3261E" }}>
+              <LogOut size={22} aria-hidden /> Sair</button>
+          </main>
         )}
-      </main>
+      </div>
 
-      <Dialog open={isNotificationsOpen} onOpenChange={setIsNotificationsOpen}>
-        <DialogContent className="max-w-md w-[90vw] bg-white border-stone-200 rounded-[2rem] p-0 overflow-hidden flex flex-col max-h-[85vh] hide-default-close">
-          <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50/50"><h2 className="font-heading text-xl font-bold text-stone-800 flex items-center gap-2"><BellRing size={20} className="text-[#D46F54]" /> Central de Avisos</h2><button onClick={() => setIsNotificationsOpen(false)} className="text-stone-400 hover:text-rose-500 p-2"><X size={20}/></button></div>
-          <div className="p-6 overflow-y-auto custom-scrollbar space-y-4 bg-white">
-            {nextSession && (<div className="flex gap-4 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl"><div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0"><Calendar size={18}/></div><div><h4 className="text-sm font-bold text-stone-800 mb-1">Consulta Confirmada</h4><p className="text-xs text-stone-600 leading-relaxed">Sua sessão está agendada para {formatSessionDate(nextSession.start_time)}.</p></div></div>)}
-            {diaries.length > 0 && (<div className="flex gap-4 p-4 bg-rose-50 border border-rose-100 rounded-2xl"><div className="w-10 h-10 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center shrink-0"><BookHeart size={18}/></div><div><h4 className="text-sm font-bold text-stone-800 mb-1">Novo Diário Disponível</h4><p className="text-xs text-stone-600 leading-relaxed">A clínica liberou {diaries.length} questionário(s) de rotina para você.</p></div></div>)}
-            {!nextSession && diaries.length === 0 && (<div className="text-center p-8"><Bell size={32} className="text-stone-200 mx-auto mb-3" /><p className="text-sm font-bold text-stone-500">Tudo limpo por aqui!</p></div>)}
+      <Dialog open={!!selectedActivity} onOpenChange={() => setSelectedActivity(null)}>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-0 overflow-hidden" style={{ background: "#fff" }}>
+          <div className="p-6 text-white" style={{ background: INK }}>
+            <DialogTitle className="font-heading text-[24px] leading-tight">
+              {selectedActivity?.title}</DialogTitle>
+            <p className="mt-1 text-[15px]" style={{ color: SAGE }}>Exercício prescrito pela sua clínica</p>
           </div>
+          <div className="p-6">
+            <p className="leading-relaxed whitespace-pre-wrap text-[17px]">
+              {selectedActivity?.description || selectedActivity?.desc || "Siga a orientação da sua clínica."}</p>
+            <p className="mt-4 flex gap-2 text-[15px]" style={{ color: TEXT2 }}>
+              <Pause size={18} aria-hidden className="shrink-0" />
+              Pare se sentir dor, tontura ou cansaço forte — e avise a clínica.</p>
+          </div>
+          <div className="px-6 pb-6 flex flex-col gap-3">
+            <Button disabled={completeActivity.isPending}
+              onClick={() => completeActivity.mutate(selectedActivity)}
+              className="w-full min-h-[60px] rounded-xl text-white text-[17px] font-bold"
+              style={{ background: CORAL }}>
+              {completeActivity.isPending ? "Registrando…" : "Terminei o treino de hoje"}</Button>
+            <Button variant="outline" onClick={() => setSelectedActivity(null)}
+              className="w-full min-h-[52px] rounded-xl font-bold">Fazer depois</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedDiary} onOpenChange={() => setSelectedDiary(null)}>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6" style={{ background: "#fff" }}>
+          <DialogTitle className="font-heading text-[22px]">{selectedDiary?.title}</DialogTitle>
+          {selectedDiary?.questions?.length ? (() => {
+            const qs = selectedDiary.questions;
+            const q = qs[diaryStep];
+            const options = [
+              { v: 0, label: "Nada" }, { v: 3, label: "Um pouco" },
+              { v: 5, label: "Moderado" }, { v: 8, label: "Bastante" },
+              { v: 10, label: "Muito" }];
+            return (
+              <div className="mt-4">
+                <p className="text-[14px]" style={{ color: TEXT2 }}>
+                  Pergunta {diaryStep + 1} de {qs.length}</p>
+                <div className="h-2 rounded-full mt-2 mb-5" style={{ background: SAGE }} aria-hidden>
+                  <div className="h-2 rounded-full transition-all"
+                    style={{ background: OCHRE, width: `${((diaryStep + 1) / qs.length) * 100}%` }} />
+                </div>
+                <p className="text-[19px] font-bold leading-snug">{q}</p>
+                <div className="grid gap-2 mt-5" role="radiogroup" aria-label={q}>
+                  {options.map((o) => (
+                    <button key={o.v} role="radio" aria-checked={diaryAnswers[diaryStep] === o.v}
+                      onClick={() => setDiaryAnswers({ ...diaryAnswers, [diaryStep]: o.v })}
+                      className="min-h-[56px] rounded-xl px-4 text-left font-bold text-[16px]"
+                      style={diaryAnswers[diaryStep] === o.v
+                        ? { background: PINE, color: "#fff" }
+                        : { background: MIST, color: INK, border: `1px solid ${LINE}` }}>
+                      {o.label}</button>
+                  ))}
+                </div>
+                <div className="flex gap-3 mt-6">
+                  {diaryStep > 0 && (
+                    <Button variant="outline" className="min-h-[56px] px-5 rounded-xl font-bold"
+                      onClick={() => setDiaryStep(diaryStep - 1)}>Voltar</Button>)}
+                  {diaryStep < qs.length - 1 ? (
+                    <Button disabled={diaryAnswers[diaryStep] === undefined}
+                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold"
+                      style={{ background: CORAL }}
+                      onClick={() => setDiaryStep(diaryStep + 1)}>Continuar</Button>
+                  ) : (
+                    <Button disabled={diaryAnswers[diaryStep] === undefined || submitDiary.isPending}
+                      className="flex-1 min-h-[56px] rounded-xl text-white font-bold"
+                      style={{ background: CORAL }}
+                      onClick={() => submitDiary.mutate(selectedDiary)}>
+                      {submitDiary.isPending ? "Enviando…" : "Enviar diário"}</Button>
+                  )}
+                </div>
+              </div>);
+          })() : <p className="mt-3" style={{ color: TEXT2 }}>Nenhuma pergunta cadastrada.</p>}
         </DialogContent>
       </Dialog>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent className="max-w-md w-[90vw] bg-white border-stone-200 rounded-[2rem] p-0 overflow-hidden flex flex-col max-h-[85vh] hide-default-close">
-          <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50/50"><h2 className="font-heading text-xl font-bold text-stone-800 flex items-center gap-2"><Settings size={20} className="text-[#D46F54]" /> Preferências</h2><button onClick={() => setIsSettingsOpen(false)} className="text-stone-400 hover:text-rose-500 p-2"><X size={20}/></button></div>
-          <div className="p-6 overflow-y-auto custom-scrollbar space-y-5 bg-white">
-            <p className="text-xs text-stone-500 mb-2">Escolha como prefere ser avisado(a):</p>
-            <div className="flex justify-between items-center bg-stone-50 p-4 rounded-2xl border border-stone-100"><div className="flex items-center gap-3"><MessageSquare size={18} className="text-emerald-500" /><div><p className="text-sm font-bold text-stone-800">WhatsApp</p><p className="text-[10px] text-stone-500">Links e lembretes via chat.</p></div></div><input type="checkbox" checked={notifSettings.whatsapp} onChange={e => setNotifSettings({...notifSettings, whatsapp: e.target.checked})} className="w-5 h-5 accent-emerald-500 cursor-pointer" /></div>
-            <div className="flex justify-between items-center bg-stone-50 p-4 rounded-2xl border border-stone-100"><div className="flex items-center gap-3"><Calendar size={18} className="text-blue-500" /><div><p className="text-sm font-bold text-stone-800">Lembretes de Sessão</p><p className="text-[10px] text-stone-500">Avisar antes da consulta.</p></div></div><input type="checkbox" checked={notifSettings.sessionReminders} onChange={e => setNotifSettings({...notifSettings, sessionReminders: e.target.checked})} className="w-5 h-5 accent-blue-500 cursor-pointer" /></div>
-            <div className="flex justify-between items-center bg-stone-50 p-4 rounded-2xl border border-stone-100"><div className="flex items-center gap-3"><BookHeart size={18} className="text-rose-500" /><div><p className="text-sm font-bold text-stone-800">Alertas de Diários</p><p className="text-[10px] text-stone-500">Notificar novos questionários.</p></div></div><input type="checkbox" checked={notifSettings.diaryAlerts} onChange={e => setNotifSettings({...notifSettings, diaryAlerts: e.target.checked})} className="w-5 h-5 accent-rose-500 cursor-pointer" /></div>
-            <div className="flex justify-between items-center bg-stone-50 p-4 rounded-2xl border border-stone-100"><div className="flex items-center gap-3"><Smartphone size={18} className="text-[#D46F54]" /><div><p className="text-sm font-bold text-stone-800">Dicas Vocais Diárias</p><p className="text-[10px] text-stone-500">Receber cuidados da IA.</p></div></div><input type="checkbox" checked={notifSettings.vocalTips} onChange={e => setNotifSettings({...notifSettings, vocalTips: e.target.checked})} className="w-5 h-5 accent-[#D46F54] cursor-pointer" /></div>
+        <DialogContent className="max-w-md w-[92vw] rounded-2xl p-6" style={{ background: "#fff" }}>
+          <DialogTitle className="font-heading text-[22px]">Avisos e lembretes</DialogTitle>
+          <div className="mt-4 space-y-2">
+            {[
+              ["whatsapp", "WhatsApp", MessageSquare],
+              ["sessionReminders", "Lembretes de sessão", Calendar],
+              ["diaryAlerts", "Alertas de diário", BookHeart],
+              ["vocalTips", "Dicas de cuidado vocal", AudioLines],
+            ].map(([key, label, Icon]) => (
+              <label key={key} className="flex items-center justify-between gap-3 rounded-xl px-4 min-h-[60px] cursor-pointer"
+                     style={{ background: MIST }}>
+                <span className="flex items-center gap-3 font-bold">
+                  <Icon size={20} aria-hidden style={{ color: PINE }} />{label}</span>
+                <input type="checkbox" className="w-6 h-6" style={{ accentColor: PINE }}
+                  checked={!!notifSettings[key]}
+                  onChange={(e) => setNotifSettings({ ...notifSettings, [key]: e.target.checked })} />
+              </label>
+            ))}
           </div>
-          <div className="p-5 border-t border-stone-100 bg-white shrink-0">
-            <Button onClick={() => saveSettings.mutate(notifSettings)} disabled={saveSettings.isPending} className="w-full bg-stone-900 hover:bg-black text-white font-bold h-12 rounded-xl shadow-md">{saveSettings.isPending ? "Salvando..." : "Salvar Alterações"}</Button>
-          </div>
+          <Button disabled={saveSettings.isPending}
+            onClick={() => saveSettings.mutate(notifSettings)}
+            className="w-full min-h-[56px] rounded-xl text-white font-bold mt-5"
+            style={{ background: PINE }}>
+            {saveSettings.isPending ? "Salvando…" : "Salvar"}</Button>
         </DialogContent>
       </Dialog>
 
-      {/* MODAL DE TREINO VOCAL */}
-      <Dialog open={!!selectedActivity} onOpenChange={() => setSelectedActivity(null)}>
-        <DialogContent className="max-w-md w-[90vw] bg-white border-stone-200 rounded-[2rem] p-0 overflow-hidden flex flex-col max-h-[85vh] hide-default-close">
-          <div className="bg-indigo-600 p-6 text-white shrink-0 relative flex flex-col items-center text-center">
-            <button onClick={() => setSelectedActivity(null)} className="absolute top-4 right-4 p-2 bg-black/10 hover:bg-black/20 rounded-full transition-colors"><X size={16}/></button>
-            <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mb-3 border border-white/20"><AudioLines size={32} className="text-white" /></div>
-            <DialogTitle className="font-heading text-xl leading-tight">{selectedActivity?.title}</DialogTitle>
-            <p className="text-[10px] uppercase tracking-widest text-indigo-200 font-bold mt-2">Prescrito pela Clínica</p>
-          </div>
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-stone-50">
-            <div className="text-sm text-stone-700 leading-relaxed whitespace-pre-wrap font-medium bg-white p-5 rounded-2xl border border-stone-100 shadow-sm">
-              {selectedActivity?.description || selectedActivity?.desc || "Nenhuma instrução detalhada fornecida para este exercício."}
-            </div>
-          </div>
-          <div className="p-5 border-t border-stone-100 shrink-0 bg-white">
-            <Button onClick={() => completeActivity.mutate(selectedActivity)} disabled={completeActivity.isPending} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold h-14 rounded-xl text-base shadow-md">
-              {completeActivity.isPending ? "Registrando progresso..." : "Finalizei o Treino de Hoje!"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <footer className="text-center text-[13px] font-bold pb-28 pt-2" style={{ color: TEXT2 }}>
+        VoxIntelligence · {VERSION_LABEL}
+      </footer>
 
-      {/* MODAL DE DIÁRIO CLÍNICO */}
-      <Dialog open={!!selectedDiary} onOpenChange={() => setSelectedDiary(null)}>
-        <DialogContent className="max-w-md w-[90vw] bg-white border-stone-200 rounded-[2rem] p-0 overflow-hidden flex flex-col max-h-[85vh] hide-default-close">
-          <div className="bg-[#D46F54] p-6 text-white shrink-0 text-center relative">
-            <button onClick={() => setSelectedDiary(null)} className="absolute top-4 right-4 p-2 bg-black/10 rounded-full"><X size={16}/></button>
-            <BookHeart size={32} className="mx-auto mb-2 opacity-80" />
-            <DialogTitle className="font-heading text-xl">{selectedDiary?.title}</DialogTitle>
-          </div>
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6">
-            {selectedDiary?.questions?.map((q, idx) => (
-              <div key={idx} className="bg-stone-50 p-4 rounded-2xl border border-stone-100">
-                <p className="text-sm font-bold text-stone-800 mb-3">{idx + 1}. {q}</p>
-                <input
-                  type="range" min="0" max="10"
-                  value={diaryAnswers[idx] ?? 5}
-                  onChange={(e) => setDiaryAnswers({...diaryAnswers, [idx]: Number(e.target.value)})}
-                  className="w-full accent-[#D46F54] h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer mb-2"
-                />
-                <div className="flex justify-between text-[10px] font-bold text-stone-400 uppercase tracking-widest">
-                  <span>Nada (0)</span>
-                  <span className="text-[#D46F54] text-xs">Nota: {diaryAnswers[idx] ?? 5}</span>
-                  <span>Muito (10)</span>
-                </div>
-              </div>
-            )) || <p className="text-center text-sm text-stone-500">Nenhuma pergunta cadastrada.</p>}
-          </div>
-          <div className="p-5 border-t border-stone-100 shrink-0 bg-white">
-            <Button onClick={() => submitDiary.mutate(selectedDiary)} disabled={submitDiary.isPending} className="w-full bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold h-14 rounded-xl text-base shadow-md">
-              {submitDiary.isPending ? "Enviando..." : "Enviar Respostas"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 pb-safe pt-2 px-6 flex justify-between items-center z-40 rounded-t-[2rem] shadow-[0_-15px_40px_rgba(0,0,0,0.06)]">
-        {[{ id: "home", icon: Calendar, label: "Início" }, { id: "activities", icon: Mic, label: "Treinos" }, { id: "diary", icon: BookHeart, label: "Diários" }, { id: "profile", icon: User, label: "Perfil" }].map((item) => (
-          <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex flex-col items-center p-2 w-16 transition-all duration-300 ${activeTab === item.id ? "text-[#D46F54] -translate-y-1" : "text-stone-400 hover:text-stone-600"}`}>
-            <item.icon size={22} strokeWidth={activeTab === item.id ? 2.5 : 2} className="mb-1" /><span className={`text-[9px] font-bold tracking-wide ${activeTab === item.id ? 'opacity-100' : 'opacity-70'}`}>{item.label}</span>
-          </button>
-        ))}
+      <nav aria-label="Navegação do portal"
+        className="fixed bottom-0 left-0 right-0 bg-white z-40"
+        style={{ borderTop: `1px solid ${LINE}`, paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <div className="mx-auto max-w-2xl flex">
+          {nav.map((item) => (
+            <button key={item.id} onClick={() => setActiveTab(item.id)}
+              aria-current={activeTab === item.id ? "page" : undefined}
+              className="flex-1 min-h-[64px] flex flex-col items-center justify-center gap-1"
+              style={{ color: activeTab === item.id ? CORAL : TEXT2 }}>
+              <item.icon size={24} aria-hidden />
+              <span className="text-[13px] font-bold">{item.label}</span>
+              <span aria-hidden className="h-[3px] w-8 rounded-full"
+                style={{ background: activeTab === item.id ? OCHRE : "transparent" }} />
+            </button>
+          ))}
+        </div>
       </nav>
     </div>
   );

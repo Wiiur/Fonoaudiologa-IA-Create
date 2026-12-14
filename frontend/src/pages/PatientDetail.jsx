@@ -36,6 +36,7 @@ export default function PatientDetail() {
   const [msgOpen, setMsgOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState(null);
   const [privateNote, setPrivateNote] = useState("");
+  useEffect(() => { if (id) api.get(`/patients/${id}/private-note`).then(r => setPrivateNote(r.data.note || "")).catch(() => {}); }, [id]);
   
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [soapForm, setSoapForm] = useState({
@@ -548,9 +549,14 @@ export default function PatientDetail() {
     return age >= 0 ? age : null; 
   };
 
-  const handleGenerateProtocolLink = (key) => {
-    const fakeLink = `${window.location.origin}/forms/paciente/${id}/protocolo/${key}`;
-    navigator.clipboard.writeText(fakeLink).catch(()=>{});
+  const handleGenerateProtocolLink = async (key) => {
+    try {
+      const { data } = await api.post(`/patients/${id}/protocols/${key}/invite`);
+      await navigator.clipboard.writeText(`${window.location.origin}${data.invite_link}`);
+    } catch {
+      toast.error("Não foi possível gerar o link do protocolo.");
+      return;
+    }
     if(key === 'capeV') {
       toast.success(`Link copiado! O paciente receberá instruções para gravar os áudios pelo celular.`);
     } else {
@@ -845,7 +851,7 @@ export default function PatientDetail() {
   };
 
   if (!p) return <div className="flex items-center justify-center h-screen text-stone-500 animate-pulse font-medium">Carregando prontuário...</div>;
-  const displayAge = p.age ?? calculateAge(p.birth_date);
+  const displayAge = calculateAge(p.birth_date) ?? p.age ?? calculateAge(p.birth_date);
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in">
@@ -1497,7 +1503,7 @@ export default function PatientDetail() {
             </div>
             <div className="bg-white p-6 border border-rose-200 rounded-b-2xl shadow-sm">
               <Textarea rows={10} placeholder="Anotações confidenciais..." value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} className="bg-stone-50 resize-none border-stone-300 mb-4" />
-              <div className="flex justify-end"><Button onClick={() => toast.success("Nota privada salva com segurança.")} className="bg-stone-800 hover:bg-black text-white font-bold w-full sm:w-auto">Salvar Nota Privada</Button></div>
+              <div className="flex justify-end"><Button onClick={async () => { try { await api.put(`/patients/${id}/private-note`, { note: privateNote }); toast.success("Nota privada salva."); } catch { toast.error("Erro ao salvar a nota."); } }} className="bg-stone-800 hover:bg-black text-white font-bold w-full sm:w-auto">Salvar Nota Privada</Button></div>
             </div>
           </div>
         )}
@@ -2100,10 +2106,10 @@ export default function PatientDetail() {
     </DialogHeader>
 
     {selectedDetail && (() => {
-      const jNum = parseFloat(selectedDetail.jitter) || 2.916;
-      const sNum = parseFloat(selectedDetail.shimmer) || 7.070;
-      const f0Num = parseFloat(selectedDetail.f0) || 98.5;
-      const nhrNum = parseFloat(selectedDetail.nhr) || 14.19;
+      const jNum = parseFloat(selectedDetail.jitter) || 0;
+      const sNum = parseFloat(selectedDetail.shimmer) || 0;
+      const f0Num = parseFloat(selectedDetail.f0) || 0;
+      const nhrNum = parseFloat(selectedDetail.nhr) || 0;
 
       const dotX = Math.min((jNum / 4) * 100, 100);
       const dotY = Math.min((sNum / 15) * 100, 100);
@@ -2127,15 +2133,15 @@ export default function PatientDetail() {
           desc: "Compara o som 'limpo' (harmônico) com o 'chiado' (ruído). Quanto maior o valor, mais clara e sem ruídos é a voz." 
         },
         { 
-          id: 'cpp', label: "CPP (Aprox.)", value: "0.28", unit: "dB", alert: true, 
+          id: 'cpp', label: "CPP (Aprox.)", value: "—", unit: "dB", alert: true, 
           desc: "O marcador Padrão-Ouro atual. Mede a regularidade global da voz, mesmo durante a fala normal e encadeada." 
         }
       ];
 
       // 2. AS MÉTRICAS SECUNDÁRIAS (Vão para a Tabela)
       const secondaryMetrics = [
-        { label: "Duração", value: "7.92", unit: "s", desc: "Tempo total de fonação capturado no áudio processado." },
-        { label: "Intensidade", value: "60.75", unit: "dB", desc: "Volume médio capturado pelo microfone." },
+        { label: "Duração", value: "—", unit: "s", desc: "Tempo total de fonação capturado no áudio processado." },
+        { label: "Intensidade", value: "—", unit: "dB", desc: "Volume médio capturado pelo microfone." },
         { label: "F1 (Formante 1)", value: "717", unit: "Hz", desc: "Frequência de ressonância ligada à abertura da boca." },
         { label: "F2 (Formante 2)", value: "1539", unit: "Hz", desc: "Frequência de ressonância ligada ao posicionamento da língua." },
         { label: "F3 (Formante 3)", value: "2662", unit: "Hz", desc: "Ressonância aguda do trato vocal (traz 'brilho' à voz)." }

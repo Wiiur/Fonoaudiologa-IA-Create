@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { VERSION_LABEL } from "@/constants/version";
 import { CheckCircle2, ShieldCheck, FileText, BrainCircuit, Activity, Calendar, Lock, Sparkles } from "lucide-react";
 
 const IMG = "https://images.unsplash.com/photo-1782397132123-0166b524d6bc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwyfHxtaW5pbWFsaXN0JTIwbW9kZXJuJTIwY2xpbmljJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzgzMTcxNDQwfDA&ixlib=rb-4.1.0&q=85";
@@ -55,7 +56,7 @@ export default function Landing() {
       <section className="max-w-7xl mx-auto px-6 md:px-10 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
         <div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3E7E4] text-[#B75C46] text-xs font-bold tracking-widest uppercase">
-            <Sparkles size={14} /> Plataforma SaaS Exclusiva
+            <Sparkles size={14} /> {VERSION_LABEL}
           </div>
           <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.1] mt-6 font-bold text-stone-800">
             A clínica do futuro,<br />
@@ -234,6 +235,7 @@ export default function Landing() {
         </p>
         <div className="text-[10px] uppercase tracking-widest font-bold border-t border-stone-800 pt-8 mx-12">
           © {new Date().getFullYear()} Todos os direitos reservados.
+          <div className="mt-2 text-stone-600 normal-case tracking-normal">{VERSION_LABEL}</div>
         </div>
       </footer>
     </div>

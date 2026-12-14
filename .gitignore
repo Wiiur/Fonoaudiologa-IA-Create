@@ -93,4 +93,6 @@ __pycache__/
 node_modules/
 backend/uploads/
 backend/storage_data/
-build/
+build/!backend/.env.example
+
+!backend/.env.example

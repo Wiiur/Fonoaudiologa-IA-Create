@@ -110,7 +110,7 @@ export default function Patients() {
 
       const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
 
-      const age = p.age ?? calculateAge(p.birth_date);
+      const age = calculateAge(p.birth_date) ?? p.age ?? calculateAge(p.birth_date);
       let matchesAgeGroup = true;
       if (ageGroupFilter === 'child') matchesAgeGroup = age !== null && age <= 12;
       else if (ageGroupFilter === 'teen') matchesAgeGroup = age !== null && age >= 13 && age <= 17;

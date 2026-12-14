@@ -1,8 +1,8 @@
 """VoxIntelligence backend tests: CORS + Voice Analysis + Regression.
 
-Run:
-    pytest /app/backend/tests/backend_test.py -v --tb=short \
-      --junitxml=/app/test_reports/pytest/pytest_results.xml
+Integration tests against a running backend (not part of the unit suite).
+Run from backend/ with the API up:
+    REACT_APP_BACKEND_URL=http://localhost:8001 pytest tests/backend_test.py -v
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ import requests
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 if not BASE_URL:
     # Fallback to reading frontend/.env
-    fe = Path("/app/frontend/.env").read_text()
-    for line in fe.splitlines():
+    fe_path = Path(__file__).resolve().parents[2] / "frontend" / ".env"
+    for line in (fe_path.read_text().splitlines() if fe_path.exists() else []):
         if line.startswith("REACT_APP_BACKEND_URL="):
             BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
             break
@@ -34,10 +34,11 @@ OTHER_TOKEN = "test_session_other_002"
 DOCTOR_USER_ID = "user_test_doctor_001"
 PATIENT_ID = "pat_test_001"
 
-ALLOWED_ORIGIN = "https://vocal-acoustic-lab.preview.emergentagent.com"
+# Must be listed in the backend CORS_ORIGINS (default dev origin).
+ALLOWED_ORIGIN = os.environ.get("TEST_ALLOWED_ORIGIN", "http://localhost:3000")
 DISALLOWED_ORIGIN = "https://evil.example.com"
 
-STORAGE_ROOT = Path("/app/backend/storage_data")
+STORAGE_ROOT = Path(__file__).resolve().parents[1] / "storage_data"
 
 
 # ---- Fixtures ----
@@ -74,11 +75,10 @@ def sine_wav_bytes() -> bytes:
 
 # ============================================================
 # 1. CORS HARDENING
-# NOTE: The public (Cloudflare/ingress) URL rewrites CORS headers to `*`
-# regardless of what FastAPI returns. To validate the app's own CORS
-# hardening we exercise the backend directly at localhost:8001.
+# NOTE: validate the app's own CORS hardening against the backend directly
+# (a CDN/ingress in front may rewrite CORS headers).
 # ============================================================
-BACKEND_INTERNAL = "http://localhost:8001"
+BACKEND_INTERNAL = os.environ.get("TEST_BACKEND_INTERNAL", "http://localhost:8001")
 
 
 class TestCORS:
@@ -112,9 +112,9 @@ class TestCORS:
         assert acao != DISALLOWED_ORIGIN, f"Disallowed origin echoed: {acao}"
         assert acao is None or acao == "", f"Unexpected allow-origin: {acao}"
 
-    def test_preview_regex_origin_backend_direct(self):
-        """Any *.preview.emergentagent.com should be permitted via allow_origin_regex."""
-        preview_origin = "https://random-preview-xyz.preview.emergentagent.com"
+    def test_unlisted_origin_not_allowed_backend_direct(self):
+        """No wildcard/regex origins: anything outside CORS_ORIGINS is refused."""
+        preview_origin = "https://random-preview-xyz.example.com"
         r = requests.options(
             f"{BACKEND_INTERNAL}/api/patients",
             headers={
@@ -124,8 +124,7 @@ class TestCORS:
             },
             timeout=15,
         )
-        assert r.status_code in (200, 204)
-        assert r.headers.get("access-control-allow-origin") == preview_origin
+        assert r.headers.get("access-control-allow-origin") != preview_origin
 
     def test_actual_get_from_allowed_origin_backend_direct(self):
         r = requests.get(

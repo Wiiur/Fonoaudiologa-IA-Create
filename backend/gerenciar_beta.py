@@ -47,6 +47,7 @@ async def menu_beta():
 
             # 1. Salva/Atualiza na coleção principal de usuários (db.users)
             doc_user = {
+                "clinic_id": user_id,
                 "user_id": user_id,
                 "email": email,
                 "name": nome,
@@ -55,7 +56,6 @@ async def menu_beta():
                 "crfa_number": crfa,
                 "crfa_state": uf,
                 "password_hash": pwd_hash,
-                "password": pwd_hash,
                 "status": "active",
                 "beta_tester": True,
                 "created_at": datetime.now(timezone.utc).isoformat()
@@ -66,13 +66,13 @@ async def menu_beta():
             doc_team = {
                 "id": user_id,
                 "user_id": user_id,
+                "clinic_id": user_id,
                 "owner_user_id": user_id,
                 "name": nome,
                 "email": email,
                 "role": "doctor",
                 "status": "Ativo",
                 "isOwner": True,
-                "password": senha,
                 "password_hash": pwd_hash,
                 "permissions": {"agenda": True, "clinical": True, "financial": True}
             }

@@ -243,7 +243,6 @@ export default function VoiceLab() {
     setReportText("");
     try {
       const requestHeaders = { "Content-Type": "application/json" };
-      if (process.env.NODE_ENV === 'development') requestHeaders["user-id"] = "doc_mock_123";
 
       const res = await fetch(`${api.defaults.baseURL}/voice/analyses/${current.analysis_id}/report`, { 
         method: "POST", credentials: "include", headers: requestHeaders
@@ -577,11 +576,11 @@ useEffect(() => {
                         <Gauge size={16} /> Qualidade Global da Voz (CPPS)
                       </h2>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-6xl font-black tracking-tighter">{current.metrics?.cpp_db > 10 ? '85' : '42'}</span>
-                        <span className="text-xl font-bold text-white/70">/ 100</span>
+                        <span className="text-6xl font-black tracking-tighter">{current.metrics?.cpp_db != null ? Number(current.metrics.cpp_db).toFixed(1) : '—'}</span>
+                        <span className="text-xl font-bold text-white/70">dB</span>
                       </div>
                       <div className="mt-4 bg-white/20 backdrop-blur-sm w-max px-4 py-1.5 rounded-lg border border-white/30 text-sm font-bold shadow-sm">
-                        {current.metrics?.cpp_db > 10 ? 'Voz com boa energia harmônica' : 'Voz com presença de ruído/soprosidade'}
+                        {current.metrics?.cpp_db != null ? 'CPP medido nesta gravação' : 'CPP não medido nesta gravação'}
                       </div>
                     </div>
                     <div className="relative z-10 w-24 h-24 rounded-full border-4 border-white/20 flex items-center justify-center bg-white/10 backdrop-blur-md shrink-0">

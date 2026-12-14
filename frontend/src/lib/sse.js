@@ -9,16 +9,8 @@ export async function streamPost(path, body, { onDelta } = {}) {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const absoluteUrl = `${baseUrl}${cleanPath}`;
 
-  // ==========================================
-  // O SEGREDO DESVENDADO: O CRACHÁ MOCKADO
-  // ==========================================
-  const headers = {
-    "Content-Type": "application/json",
-    // Copiamos o mesmo hack do api.js direto para o fetch!
-    "user-id": "doc_mock_123" 
-  };
+  const headers = { "Content-Type": "application/json" };
 
-  // Mantemos a busca por tokens normais por precaução para o futuro
   const token = localStorage.getItem("token") || sessionStorage.getItem("token");
   if (token) {
     headers["Authorization"] = token.startsWith("Bearer") ? token : `Bearer ${token}`;
@@ -27,7 +19,7 @@ export async function streamPost(path, body, { onDelta } = {}) {
   const res = await fetch(absoluteUrl, {
     method: "POST",
     credentials: "include", 
-    headers: headers, // <-- Agora o fetch leva o "doc_mock_123" junto!
+    headers: headers,
     body: JSON.stringify(body),
   });
 

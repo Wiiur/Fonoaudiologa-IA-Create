@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Building2, Mail, Lock, Activity, ShieldAlert, Sparkles, Terminal, ArrowLeft } from 'lucide-react';
-import api from "@/lib/api"; // IMPORTAÇÃO DA API AQUI!
+import { Building2, Mail, Lock, Activity, ShieldAlert, Sparkles, ArrowLeft } from 'lucide-react';
+import api, { googleLoginUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { VERSION_LABEL } from "@/constants/version";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg" className="mr-2">
@@ -23,14 +24,31 @@ export default function Login() {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(null); // null = verificando
   const [formData, setFormData] = useState({ email: "", password: "" });
   const { setUser } = useAuth();
 
+  useEffect(() => {
+    api.get("/auth/google/status")
+      .then(({ data }) => setGoogleEnabled(Boolean(data.enabled)))
+      .catch(() => setGoogleEnabled(false));
+    const authError = new URLSearchParams(window.location.search).get("auth_error");
+    if (authError) {
+      const messages = {
+        beta_not_invited: "Acesso Restrito (Beta Fechado): este e-mail não possui convite ativo.",
+        account_blocked: "Esta conta de teste foi desativada pelo administrador.",
+        google_cancelled: "Login com Google cancelado.",
+        google_disabled: "Login com Google ainda não configurado. Use e-mail e senha.",
+      };
+      toast.error(messages[authError] || "Não foi possível entrar com o Google. Tente e-mail e senha.");
+      window.history.replaceState({}, "", "/login");
+    }
+  }, []);
+
   const handleGoogleLogin = () => {
     setIsGoogleLoading(true);
-    toast.info("Conectando ao provedor de segurança...");
-    const redirectUrl = window.location.origin + "/dashboard";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    toast.info("Redirecionando para o Google...");
+    window.location.href = googleLoginUrl("/dashboard");
   };
 
   // LOGIN DA EQUIPE CONECTADO AO BANCO DE DADOS
@@ -69,15 +87,6 @@ export default function Login() {
     });
   };
 
-  const handleSecretDevAccess = () => {
-    const password = window.prompt("ACESSO RESTRITO - MODO DESENVOLVEDOR\n\nInsira a chave de autorização:");
-    if (password === "dev123") {
-      toast.success("Acesso de Desenvolvedor Concedido!", { icon: <Terminal size={18} className="text-emerald-500"/> });
-      navigate("/dashboard"); 
-    } else if (password !== null) {
-      toast.error("Chave incorreta. Acesso negado.");
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#F3E7E4] flex flex-col justify-center items-center p-4">
@@ -88,8 +97,6 @@ export default function Login() {
           
           <div 
             className="inline-block cursor-default" 
-            onDoubleClick={handleSecretDevAccess} 
-            title="Dê um duplo clique para painel Dev"
           >
             <Building2 size={48} className="text-white mx-auto mb-4 relative z-10 drop-shadow-md hover:scale-105 transition-transform" />
           </div>
@@ -103,12 +110,12 @@ export default function Login() {
           <Button 
             type="button" 
             onClick={handleGoogleLogin} 
-            disabled={isGoogleLoading || isLoading} 
+            disabled={isGoogleLoading || isLoading || googleEnabled !== true} 
             variant="outline" 
             className="w-full h-12 border-stone-300 text-stone-700 font-bold rounded-xl mb-6 hover:bg-stone-50 shadow-sm"
           >
             {isGoogleLoading ? <Activity className="animate-spin mr-2" size={18} /> : <GoogleIcon />}
-            Entrar com o Google (Médico)
+            {googleEnabled === false ? "Google em breve — use e-mail/senha" : "Entrar com o Google (Médico)"}
           </Button>
 
           <div className="flex items-center gap-3 mb-6">
@@ -146,6 +153,7 @@ export default function Login() {
       
       <div className="mt-8 text-center">
          <Link to="/" className="text-xs font-bold text-stone-400 hover:text-[#D46F54] transition-colors flex items-center gap-1 justify-center"><ArrowLeft size={14}/> Voltar para a página inicial</Link>
+         <p className="text-[11px] font-bold text-stone-400 mt-3">{VERSION_LABEL}</p>
       </div>
     </div>
   );

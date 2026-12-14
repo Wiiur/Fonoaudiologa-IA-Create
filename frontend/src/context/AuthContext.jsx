@@ -27,24 +27,19 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuth = useCallback(async () => {
     try {
-      if (!user) {
-        const { data } = await api.get("/auth/me");
-        setUser(data);
-      }
+      // Confirma sempre no servidor (cookie de sessão): cobre o retorno do
+      // login Google e evita usuário obsoleto salvo no navegador.
+      const { data } = await api.get("/auth/me");
+      setUser(data);
     } catch (e) {
-      // Silencioso se estiver offline ou sem sessão
+      if (e.response?.status === 401) setUser(null);
+      // Offline/erro de rede: mantém o usuário salvo localmente.
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
-  useEffect(() => {
-    if (window.location.hash?.includes("session_id=")) {
-      setLoading(false);
-      return;
-    }
-    checkAuth();
-  }, [checkAuth]);
+  useEffect(() => { checkAuth(); }, [checkAuth]);
 
   const logout = async () => {
     try { await api.post("/auth/logout"); } catch {}

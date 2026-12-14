@@ -119,13 +119,11 @@ export default function Agenda() {
   });
 
   const copyPatientLink = () => {
-    navigator.clipboard.writeText("https://suaclinica.com/agendar/dr-willian");
-    toast.success("Link de agendamento online copiado!");
+    toast.info("Agendamento online ainda não está disponível.");
   };
 
   const syncGoogle = () => {
-    toast("Iniciando sincronização com Google Calendar...", { icon: '🔄' });
-    // Aqui entrará a chamada do backend no futuro
+    toast.info("Sincronização com Google Calendar ainda não está disponível.");
   };
 
   const week = useMemo(() => {

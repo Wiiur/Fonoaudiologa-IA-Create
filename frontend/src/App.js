@@ -6,7 +6,6 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 
 // Importação das Telas
 import Landing from "@/pages/Landing";
-import AuthCallback from "@/pages/AuthCallback";
 import RoleSelect from "@/pages/RoleSelect";
 import Dashboard from "@/pages/Dashboard";
 import Patients from "@/pages/Patients";
@@ -23,6 +22,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import SettingsPage from "@/pages/Settings";
 import TeamSetup from "@/pages/TeamSetup";
 import Login from "@/pages/Login";
+import ProtocolForm from "@/pages/ProtocolForm";
 
 // ==============================================================
 // 1. O NOVO SISTEMA DE PROTEÇÃO COM INTELIGÊNCIA DE PERMISSÕES 
@@ -76,10 +76,6 @@ const Protected = ({ children, blockPatients, permissionRequired }) => {
 const AppRouter = () => {
   const location = useLocation();
 
-  if (typeof window !== "undefined" && window.location.hash?.includes("session_id=")) {
-    return <AuthCallback />;
-  }
-
   return (
     <Routes>
       {/* ROTAS PÚBLICAS (Sem login) */}
@@ -88,6 +84,7 @@ const AppRouter = () => {
       <Route path="/portal/join" element={<PortalJoin />} />
       <Route path="/setup-colaborador" element={<TeamSetup />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/forms/protocolo/:token" element={<ProtocolForm />} />
 
       {/* ========================================== */}
       {/* ROTAS DA CLÍNICA (Onde a mágica acontece)  */}

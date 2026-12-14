@@ -24,9 +24,9 @@ from openai import AsyncOpenAI
 from google import genai
 
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Cookie, Header, UploadFile, BackgroundTasks, File, Form
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel, Field
 
 from reportlab.lib.pagesizes import A4
@@ -40,21 +40,75 @@ from core import (
     db, client, User, get_current_user, anonymize_text,
     log_audit_access, verify_patient_ownership, fetch_formatted_audit_logs,
     OPENROUTER_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY,
-    ADMIN_SECRET_KEY, ALLOW_DEV_BYPASS, hash_password, BRT_TZ, TRADUCAO_LOGS
+    ADMIN_SECRET_KEY, ALLOW_DEV_BYPASS, hash_password, verify_password,
+    password_needs_rehash, hash_token, new_session_token, email_query,
+    tenant_id, tenant_filter, stamp_tenant, require_roles, IS_DEV, BRT_TZ, TRADUCAO_LOGS,
+    encrypt_secret, decrypt_secret
 )
 from finance_routes import finance_router
+from version import APP_VERSION, IS_BETA, BETA_LABEL
+from google_oauth import (
+    GoogleOAuthError, google_config, frontend_url, safe_next, make_pkce,
+    build_authorize_url, exchange_code, verify_id_token, fetch_userinfo,
+)
+import secrets as _secrets
+from urllib.parse import urlparse as _urlparse, parse_qs as _parse_qs
+from calculations import qvv_scores, evolution as calc_evolution_fn, age_from_birth_date
 
 # ==========================================
 # 1. INICIALIZAÇÃO DO FASTAPI E ARQUIVOS ESTÁTICOS
 # ==========================================
-app = FastAPI(title="VoxIntelligence API")
+app = FastAPI(title="VoxIntelligence API", version=APP_VERSION, docs_url="/api/docs" if IS_DEV else None, redoc_url=None, openapi_url="/api/openapi.json" if IS_DEV else None)
 api_router = APIRouter(prefix="/api")
 
 # Conecta todas as rotas financeiras/Asaas ao api_router
 api_router.include_router(finance_router)
 
+# Uploads NÃO são servidos publicamente: download só via rota autenticada
+# e escopada por clínica (ver /attachments/{id}/download).
 os.makedirs("uploads", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
+        if not IS_DEV:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
+
+app.add_middleware(SecurityHeadersMiddleware)
+
+def set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key="session_token", value=token, httponly=True,
+        secure=not IS_DEV, samesite="none" if not IS_DEV else "lax",
+        path="/", max_age=7 * 24 * 60 * 60,
+    )
+
+async def persist_session(user_id: str, token: str) -> None:
+    await db.user_sessions.insert_one({
+        "user_id": user_id,
+        "session_token_hash": hash_token(token),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+async def check_login_rate_limit(request: Request, email: str) -> None:
+    ip = request.client.host if request.client else "unknown"
+    since = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
+    attempts = await db.login_attempts.count_documents(
+        {"key": f"{ip}:{email}", "created_at": {"$gte": since}})
+    if attempts >= 10:
+        raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde 15 minutos.")
+
+async def record_login_failure(request: Request, email: str) -> None:
+    ip = request.client.host if request.client else "unknown"
+    await db.login_attempts.insert_one(
+        {"key": f"{ip}:{email}", "created_at": datetime.now(timezone.utc).isoformat()})
+
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -82,6 +136,7 @@ class ResponsibleInfo(BaseModel):
 class Patient(BaseModel):
     patient_id: str = Field(default_factory=lambda: f"pat_{uuid.uuid4().hex[:12]}")
     owner_user_id: str
+    clinic_id: Optional[str] = None
     linked_user_id: Optional[str] = None
     photo_url: Optional[str] = None
     name: str
@@ -125,6 +180,7 @@ class PatientCreate(BaseModel):
 class Appointment(BaseModel):
     appointment_id: str = Field(default_factory=lambda: f"apt_{uuid.uuid4().hex[:12]}")
     owner_user_id: str
+    clinic_id: Optional[str] = None
     patient_id: str
     patient_name: str
     start: str
@@ -189,7 +245,17 @@ class ProtocolUpdate(BaseModel):
 # ==========================================
 @api_router.get("/")
 async def root():
-    return {"service": "VoxIntelligence", "status": "ok"}
+    return {"service": "VoxIntelligence", "status": "ok",
+            "version": APP_VERSION, "beta": IS_BETA}
+
+
+@api_router.get("/health")
+@api_router.get("/version")
+async def health_version():
+    return {"service": "VoxIntelligence", "status": "ok",
+            "version": APP_VERSION, "beta": IS_BETA,
+            "channel": "closed-beta" if IS_BETA else "stable",
+            "label": f"{BETA_LABEL} · v{APP_VERSION}" if IS_BETA else f"v{APP_VERSION}"}
 
 class BetaDoctorCreate(BaseModel):
     name: str
@@ -198,139 +264,199 @@ class BetaDoctorCreate(BaseModel):
     crfa_number: Optional[str] = "00000"
     crfa_state: Optional[str] = "SP"
 
-@api_router.post("/auth/session")
-async def create_session(request: Request, response: Response):
-    body = await request.json()
-    session_id = body.get("session_id")
-    if not session_id:
-        raise HTTPException(status_code=400, detail="session_id required")
+@api_router.get("/auth/google/status")
+async def google_oauth_status():
+    """Frontend usa isto para habilitar/desabilitar honestamente o botão Google."""
+    return {"enabled": google_config() is not None}
 
-    async with httpx.AsyncClient(timeout=15) as hc:
-        r = await hc.get(
-            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": session_id},
-        )
-    if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Sessão OAuth inválida")
-    data = r.json()
 
-    email = data["email"].strip().lower()
-    existing = await db.users.find_one({"email": {"$regex": f"^{email}$", "$options": "i"}}, {"_id": 0})
-    matching_patient = await db.patients.find_one({"email": {"$regex": f"^{email}$", "$options": "i"}}, {"_id": 0})
+@api_router.get("/auth/google/start")
+async def google_oauth_start(next: Optional[str] = None):
+    cfg = google_config()
+    if cfg is None:
+        # Browser chega aqui por navegação: volta ao login com aviso honesto
+        # (frontend já trata auth_error=google_disabled), sem JSON cru.
+        return _google_error_redirect(safe_next(next), "google_disabled")
+    state = _secrets.token_urlsafe(32)
+    nonce = _secrets.token_urlsafe(32)
+    verifier, challenge = make_pkce()
+    await db.oauth_states.insert_one({
+        "state_hash": hash_token(state),
+        "code_verifier": verifier,
+        "nonce": nonce,
+        "next": safe_next(next),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return RedirectResponse(build_authorize_url(cfg, state, nonce, challenge), status_code=302)
 
-    if not existing and not matching_patient:
-        raise HTTPException(
-            status_code=403,
-            detail="Acesso Restrito (Beta Fechado): Este e-mail não possui convite ativo para testes."
-        )
+
+def _google_error_redirect(next_path: str, code: str) -> RedirectResponse:
+    # Erros de convite voltam para a tela do convite; os demais, para o login.
+    base = next_path if next_path.startswith("/portal/join") else "/login"
+    sep = "&" if "?" in base else "?"
+    return RedirectResponse(f"{frontend_url()}{base}{sep}auth_error={code}", status_code=302)
+
+
+@api_router.get("/auth/google/callback")
+async def google_oauth_callback(code: Optional[str] = None, state: Optional[str] = None,
+                                error: Optional[str] = None):
+    cfg = google_config()
+    if cfg is None:
+        return _google_error_redirect("/login", "google_disabled")
+    if error or not code or not state:
+        return _google_error_redirect("/login", "google_cancelled")
+    # State de uso único (anti-CSRF), com PKCE verifier e nonce guardados server-side.
+    state_doc = await db.oauth_states.find_one({"state_hash": hash_token(state)}, {"_id": 0})
+    if state_doc:
+        await db.oauth_states.delete_one({"state_hash": hash_token(state)})
+    next_path = safe_next(state_doc.get("next") if state_doc else None)
+    if not state_doc or state_doc.get("expires_at", "") < datetime.now(timezone.utc).isoformat():
+        return _google_error_redirect(next_path, "google_state")
+    try:
+        tokens = await exchange_code(cfg, code, state_doc["code_verifier"])
+        claims = await verify_id_token(cfg, tokens["id_token"], state_doc["nonce"])
+        profile = await fetch_userinfo(tokens["access_token"], claims["sub"])
+    except GoogleOAuthError as exc:
+        return _google_error_redirect(next_path, exc.code)
+
+    email = claims["email"]
+    name = profile.get("name") or claims.get("name") or email
+    picture = profile.get("picture") or claims.get("picture")
+    existing = await db.users.find_one({"email": email_query(email)}, {"_id": 0})
+    matching_patient = await db.patients.find_one({"email": email_query(email)}, {"_id": 0})
+
+    # Convite do portal (?next=/portal/join?token=...) também autoriza o acesso,
+    # desde que válido e emitido para este e-mail.
+    invite = None
+    if next_path.startswith("/portal/join"):
+        invite_token = (_parse_qs(_urlparse(next_path).query).get("token") or [None])[0]
+        if invite_token:
+            candidate = await db.patient_invites.find_one(
+                {"token": invite_token, "used": False}, {"_id": 0})
+            if (candidate
+                    and not (candidate.get("expires_at")
+                             and candidate["expires_at"] < datetime.now(timezone.utc).isoformat())
+                    and not (candidate.get("email")
+                             and candidate["email"].strip().lower() != email)):
+                invite = candidate
+
+    if not existing and not matching_patient and not invite:
+        return _google_error_redirect(next_path, "beta_not_invited")
+    if existing and existing.get("status") == "blocked":
+        return _google_error_redirect(next_path, "account_blocked")
 
     if existing:
-        if existing.get("status") == "blocked":
-            raise HTTPException(status_code=403, detail="Esta conta de teste foi desativada pelo administrador.")
         user_id = existing["user_id"]
         await db.users.update_one(
             {"user_id": user_id},
-            {"$set": {"name": data.get("name", existing["name"]), "picture": data.get("picture"), "role": "doctor"}},
+            {"$set": {"name": name, "picture": picture, "google_sub": claims["sub"]}},
         )
+        role = existing.get("role", "doctor")
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
+        source = invite or matching_patient
+        role = "patient"
         await db.users.insert_one({
             "user_id": user_id,
             "email": email,
-            "name": data.get("name", matching_patient.get("name", email)),
-            "picture": data.get("picture"),
-            "role": "doctor",
+            "name": name,
+            "picture": picture,
+            "google_sub": claims["sub"],
+            "role": role,
+            "clinic_id": source.get("clinic_id") or source.get("owner_user_id"),
+            "owner_user_id": source.get("owner_user_id"),
+            "patient_id": source.get("patient_id"),
             "status": "active",
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
+        if matching_patient and not invite:
+            await db.patients.update_one(
+                {"patient_id": matching_patient["patient_id"]},
+                {"$set": {"linked_user_id": user_id}},
+            )
+
+    if invite and role == "patient":
         await db.patients.update_one(
-            {"patient_id": matching_patient["patient_id"]},
-            {"$set": {"linked_user_id": user_id}},
-        )
+            {"patient_id": invite["patient_id"]}, {"$set": {"linked_user_id": user_id}})
+        await db.users.update_one({"user_id": user_id}, {"$set": {
+            "role": "patient", "patient_id": invite["patient_id"],
+            "clinic_id": invite.get("clinic_id") or invite.get("owner_user_id"),
+            "owner_user_id": invite.get("owner_user_id")}})
+        await db.patient_invites.update_one({"token": invite["token"]}, {"$set": {"used": True}})
+        next_path = "/portal"
 
-    session_token = data["session_token"]
-    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-    await db.user_sessions.insert_one({
-        "user_id": user_id,
-        "session_token": session_token,
-        "expires_at": expires_at.isoformat(),
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    })
-
-    response.set_cookie(
-        key="session_token", value=session_token, httponly=True,
-        secure=True, samesite="none", path="/", max_age=7 * 24 * 60 * 60,
-    )
-    user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
-    return {"user": user_doc, "session_token": session_token}
+    # Sessão própria da clínica (nunca reutilizamos tokens do Google).
+    session_token = new_session_token()
+    await persist_session(user_id, session_token)
+    if next_path == "/dashboard" and role == "patient":
+        next_path = "/portal"
+    response = RedirectResponse(f"{frontend_url()}{next_path}", status_code=302)
+    set_session_cookie(response, session_token)
+    await log_audit_access(email, "LOGIN_SISTEMA",
+        custom_description="Realizou login com Google e acessou o sistema.")
+    return response
 
 
 @api_router.post("/team/login")
-async def login_team_or_beta_doctor(payload: dict, response: Response):
-    email = payload.get("email", "").strip().lower()
-    password = payload.get("password", "")
-    pwd_hash = hash_password(password)
+async def login_team_or_beta_doctor(payload: dict, response: Response, request: Request):
+    email = str(payload.get("email", "")).strip().lower()
+    password = str(payload.get("password", ""))
+    await check_login_rate_limit(request, email)
 
-    beta_user = await db.users.find_one({
-        "email": {"$regex": f"^{email}$", "$options": "i"},
-        "$or": [{"password_hash": pwd_hash}, {"password": password}]
-    })
-
-    if beta_user:
+    beta_user = await db.users.find_one({"email": email_query(email)})
+    if beta_user and (verify_password(password, beta_user.get("password_hash"))
+                      or (beta_user.get("password") and password == beta_user["password"])):
         if beta_user.get("status") == "blocked":
             raise HTTPException(status_code=403, detail="Seu acesso ao Beta Fechado foi pausado.")
-
-        session_token = f"sess_{uuid.uuid4().hex}"
-        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-        await db.user_sessions.insert_one({
-            "user_id": beta_user["user_id"],
-            "session_token": session_token,
-            "expires_at": expires_at.isoformat(),
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-        response.set_cookie(
-            key="session_token", value=session_token, httponly=True,
-            secure=False, samesite="lax", path="/", max_age=7 * 24 * 60 * 60,
-        )
-        beta_user.pop("_id", None)
-        beta_user.pop("password_hash", None)
-        beta_user.pop("password", None)
-        await log_audit_access(
-            email,
-            "LOGIN_SISTEMA",
-            custom_description="Realizou login e acessou o painel do sistema."
-        )
+        if password_needs_rehash(beta_user.get("password_hash")) or beta_user.get("password"):
+            await db.users.update_one(
+                {"user_id": beta_user["user_id"]},
+                {"$set": {"password_hash": hash_password(password)}, "$unset": {"password": ""}})
+        session_token = new_session_token()
+        await persist_session(beta_user["user_id"], session_token)
+        set_session_cookie(response, session_token)
+        beta_user.pop("_id", None); beta_user.pop("password_hash", None); beta_user.pop("password", None)
+        await log_audit_access(email, "LOGIN_SISTEMA",
+            custom_description="Realizou login e acessou o painel do sistema.")
         return {"status": "success", "user": beta_user, "session_token": session_token}
 
-    member = await db.team.find_one({
-        "email": {"$regex": f"^{email}$", "$options": "i"},
-        "password": password
-    })
-    if not member:
+    member = await db.team.find_one({"email": email_query(email)})
+    member_ok = member and (verify_password(password, member.get("password_hash"))
+                            or (member.get("password") and password == member["password"]))
+    if not member_ok:
+        await record_login_failure(request, email)
         raise HTTPException(status_code=401, detail="Acesso negado: E-mail não autorizado no Beta ou senha incorreta.")
     if member.get("status") != "Ativo":
         raise HTTPException(status_code=403, detail="Esta conta ainda não foi ativada.")
-
-    member["_id"] = str(member["_id"])
-    await log_audit_access(
-        email,
-        "LOGIN_SISTEMA",
-        custom_description="Realizou login e acessou o painel do sistema."
-    )
-    return {"status": "success", "user": member}
+    if password_needs_rehash(member.get("password_hash")) or member.get("password"):
+        await db.team.update_one({"_id": member["_id"]},
+            {"$set": {"password_hash": hash_password(password)}, "$unset": {"password": ""}})
+    session_token = new_session_token()
+    await persist_session(member["id"], session_token)
+    set_session_cookie(response, session_token)
+    member["_id"] = str(member["_id"]); member.pop("password", None); member.pop("password_hash", None)
+    member.pop("invite_token", None)
+    await log_audit_access(email, "LOGIN_SISTEMA",
+        custom_description="Realizou login e acessou o painel do sistema.")
+    return {"status": "success", "user": member, "session_token": session_token}
 
 
 def verify_admin_key(x_admin_key: Optional[str] = Header(default=None)):
-    if not x_admin_key or x_admin_key != ADMIN_SECRET_KEY:
+    import hmac as _hmac
+    if not ADMIN_SECRET_KEY:
+        raise HTTPException(status_code=503, detail="Rotas admin desabilitadas: ADMIN_SECRET_KEY não configurada.")
+    if not x_admin_key or not _hmac.compare_digest(x_admin_key, ADMIN_SECRET_KEY):
         raise HTTPException(status_code=403, detail="Chave Mestra de Desenvolvedor inválida.")
 
 @api_router.post("/admin/beta-doctors")
 async def admin_create_beta_doctor(payload: BetaDoctorCreate, _: None = Depends(verify_admin_key)):
     email_clean = payload.email.strip().lower()
-    existing = await db.users.find_one({"email": {"$regex": f"^{email_clean}$", "$options": "i"}})
+    existing = await db.users.find_one({"email": email_query(email_clean)})
 
     user_id = existing["user_id"] if existing else f"user_{uuid.uuid4().hex[:12]}"
     doc = {
+        "clinic_id": user_id,
         "user_id": user_id,
         "email": email_clean,
         "name": payload.name.strip(),
@@ -353,13 +479,11 @@ async def admin_list_beta_doctors(_: None = Depends(verify_admin_key)):
 
 @api_router.delete("/admin/beta-doctors/{email}")
 async def admin_revoke_beta_doctor(email: str, _: None = Depends(verify_admin_key)):
-    res = await db.users.update_one(
-        {"email": {"$regex": f"^{email.strip()}$", "$options": "i"}},
-        {"$set": {"status": "blocked"}}
-    )
-    if res.matched_count == 0:
+    target = await db.users.find_one({"email": email_query(email)}, {"user_id": 1})
+    if not target:
         raise HTTPException(status_code=404, detail="E-mail não encontrado.")
-    await db.user_sessions.delete_many({})
+    await db.users.update_one({"user_id": target["user_id"]}, {"$set": {"status": "blocked"}})
+    await db.user_sessions.delete_many({"user_id": target["user_id"]})
     return {"status": "success", "msg": f"Acesso de {email} revogado imediatamente."}
 
 
@@ -368,9 +492,13 @@ async def auth_me(user: User = Depends(get_current_user)):
     return user.model_dump()
 
 @api_router.post("/auth/logout")
-async def logout(response: Response, session_token: Optional[str] = Cookie(default=None)):
-    if session_token:
-        await db.user_sessions.delete_one({"session_token": session_token})
+async def logout(response: Response, session_token: Optional[str] = Cookie(default=None),
+                 authorization: Optional[str] = Header(default=None)):
+    token = session_token or (authorization.split(" ", 1)[1].strip()
+                              if authorization and authorization.startswith("Bearer ") else None)
+    if token:
+        await db.user_sessions.delete_many(
+            {"$or": [{"session_token_hash": hash_token(token)}, {"session_token": token}]})
     response.delete_cookie("session_token", path="/")
     return {"ok": True}
 
@@ -389,10 +517,12 @@ async def update_profile(payload: ProfileUpdate, user: User = Depends(get_curren
             "crfa_verification_status": "declared",
         }},
     )
-    return await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    return await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "password_hash": 0, "password": 0})
 
 @api_router.post("/auth/role")
 async def set_role(payload: RoleSelect, user: User = Depends(get_current_user)):
+    if user.role == "patient":
+        raise HTTPException(status_code=403, detail="Pacientes não podem alterar o próprio papel.")
     update = {"role": payload.role}
     if payload.role == "doctor":
         if not payload.crfa_number or not payload.crfa_state or not payload.professional_name:
@@ -405,7 +535,7 @@ async def set_role(payload: RoleSelect, user: User = Depends(get_current_user)):
             "professional_name": payload.professional_name.strip(),
         })
     await db.users.update_one({"user_id": user.user_id}, {"$set": update})
-    return await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    return await db.users.find_one({"user_id": user.user_id}, {"_id": 0, "password_hash": 0, "password": 0})
 
 
 # ==========================================
@@ -413,12 +543,13 @@ async def set_role(payload: RoleSelect, user: User = Depends(get_current_user)):
 # ==========================================
 @api_router.get("/patients")
 async def list_patients(user: User = Depends(get_current_user)):
-    return await db.patients.find({}, {"_id": 0}).to_list(1000)
+    require_roles(user, "doctor", "secretary")
+    return await db.patients.find(tenant_filter(user), {"_id": 0}).to_list(1000)
 
 @api_router.post("/patients")
 async def create_patient(payload: PatientCreate, user: User = Depends(get_current_user)):
-    owner_id = user.user_id
-    patient = Patient(owner_user_id=owner_id, **payload.model_dump())
+    require_roles(user, "doctor", "secretary")
+    patient = Patient(owner_user_id=tenant_id(user), clinic_id=tenant_id(user), **payload.model_dump())
     d = patient.model_dump()
     d["created_at"] = d["created_at"].isoformat()
     await db.patients.insert_one(d)
@@ -433,9 +564,8 @@ async def create_patient(payload: PatientCreate, user: User = Depends(get_curren
 
 @api_router.get("/patients/{patient_id}")
 async def get_patient(patient_id: str, user: User = Depends(get_current_user)):
-    patient = await db.patients.find_one({"patient_id": patient_id}, {"_id": 0})
-    if not patient:
-        raise HTTPException(status_code=404, detail="Paciente não encontrado")
+    patient = await verify_patient_ownership(patient_id, user)
+    patient.pop("_id", None)
     await log_audit_access(
         user,
         "VISUALIZOU_FICHA_PACIENTE",
@@ -446,10 +576,12 @@ async def get_patient(patient_id: str, user: User = Depends(get_current_user)):
 
 @api_router.patch("/patients/{patient_id}")
 async def update_patient(patient_id: str, payload: dict, user: User = Depends(get_current_user)):
-    payload.pop("patient_id", None)
-    payload.pop("owner_user_id", None)
-    await db.patients.update_one({"patient_id": patient_id}, {"$set": payload})
-    updated = await db.patients.find_one({"patient_id": patient_id}, {"_id": 0})
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(patient_id, user)
+    for k in ("patient_id", "owner_user_id", "clinic_id", "linked_user_id", "_id"):
+        payload.pop(k, None)
+    await db.patients.update_one(tenant_filter(user, {"patient_id": patient_id}), {"$set": payload})
+    updated = await db.patients.find_one(tenant_filter(user, {"patient_id": patient_id}), {"_id": 0})
     await log_audit_access(
         user,
         "EDITOU_PACIENTE",
@@ -460,18 +592,20 @@ async def update_patient(patient_id: str, payload: dict, user: User = Depends(ge
 
 @api_router.delete("/patients/{patient_id}")
 async def delete_patient(patient_id: str, user: User = Depends(get_current_user)):
-    await db.patients.delete_one({"patient_id": patient_id})
+    require_roles(user, "doctor")
+    await verify_patient_ownership(patient_id, user)
+    await db.patients.delete_one(tenant_filter(user, {"patient_id": patient_id}))
     return {"ok": True}
 
 @api_router.post("/patients/{patient_id}/invite")
 async def invite_patient(patient_id: str, user: User = Depends(get_current_user)):
-    pat = await db.patients.find_one({"patient_id": patient_id}, {"_id": 0})
-    if not pat:
-        raise HTTPException(status_code=404)
+    require_roles(user, "doctor", "secretary")
+    pat = await verify_patient_ownership(patient_id, user)
     token = f"inv_{uuid.uuid4().hex[:16]}"
     await db.patient_invites.insert_one({
         "token": token, "patient_id": patient_id, "email": pat.get("email"),
-        "owner_user_id": user.user_id, "used": False,
+        "clinic_id": tenant_id(user), "owner_user_id": tenant_id(user), "used": False,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
     return {"token": token, "invite_link": f"/portal/join?token={token}"}
@@ -482,50 +616,68 @@ async def link_patient(payload: dict, user: User = Depends(get_current_user)):
     if not token:
         raise HTTPException(status_code=400, detail="token required")
     inv = await db.patient_invites.find_one({"token": token, "used": False}, {"_id": 0})
-    if not inv:
+    if not inv or (inv.get("expires_at") and inv["expires_at"] < datetime.now(timezone.utc).isoformat()):
         raise HTTPException(status_code=404, detail="Invalid or used invite")
+    if inv.get("email") and user.email and inv["email"].strip().lower() != user.email.strip().lower():
+        raise HTTPException(status_code=403, detail="Convite emitido para outro e-mail.")
     await db.patients.update_one({"patient_id": inv["patient_id"]}, {"$set": {"linked_user_id": user.user_id}})
+    await db.users.update_one({"user_id": user.user_id}, {"$set": {
+        "role": "patient", "patient_id": inv["patient_id"],
+        "clinic_id": inv.get("clinic_id") or inv.get("owner_user_id"),
+        "owner_user_id": inv.get("owner_user_id")}} )
     await db.patient_invites.update_one({"token": token}, {"$set": {"used": True}})
     return {"ok": True, "patient_id": inv["patient_id"]}
 
 @api_router.post("/activities")
-async def create_activity(activity: ActivityCreate):
+async def create_activity(activity: ActivityCreate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(activity.patient_id, user)
     new_activity = activity.model_dump()
     new_activity["activity_id"] = f"act_{uuid4().hex[:8]}"
     new_activity["start_date"] = date.today().isoformat()
     new_activity["status"] = "completed" if new_activity["type"] == "clinica" else "in_progress"
     new_activity["days_total"] = 7
     new_activity["days_completed"] = [False, False, False, False, False, False, False]
+    stamp_tenant(new_activity, user)
     await db.activities.insert_one(new_activity)
     del new_activity["_id"]
     return new_activity
 
 @api_router.get("/activities")
-async def get_activities(patient_id: Optional[str] = None):
-    q = {"patient_id": patient_id} if patient_id else {}
+async def get_activities(patient_id: Optional[str] = None, user: User = Depends(get_current_user)):
+    if patient_id:
+        await verify_patient_ownership(patient_id, user)
+    q = tenant_filter(user, {"patient_id": patient_id} if patient_id else None)
     activities = await db.activities.find(q).to_list(100)
     for a in activities:
         a["_id"] = str(a["_id"])
     return activities
 
 @api_router.post("/folders")
-async def create_folder(folder: FolderCreate):
+async def create_folder(folder: FolderCreate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(folder.patient_id, user)
     new_folder = {
         "folder_id": f"fold_{uuid4().hex[:8]}",
         "patient_id": folder.patient_id,
         "name": folder.name,
         "date": date.today().isoformat()
     }
+    stamp_tenant(new_folder, user)
     await db.folders.insert_one(new_folder)
     del new_folder["_id"]
     return new_folder
 
 @api_router.get("/folders")
-async def get_folders(patient_id: str):
-    folders = await db.folders.find({"patient_id": patient_id}).to_list(100)
+async def get_folders(patient_id: str, user: User = Depends(get_current_user)):
+    await verify_patient_ownership(patient_id, user)
+    folders = await db.folders.find(tenant_filter(user, {"patient_id": patient_id})).to_list(100)
     for f in folders:
         f["_id"] = str(f["_id"])
     return folders
+
+ALLOWED_UPLOAD_EXTS = {"pdf", "png", "jpg", "jpeg", "webp", "gif", "mp3", "wav", "ogg", "webm", "mp4", "m4a", "docx", "xlsx", "csv", "txt"}
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 @api_router.post("/attachments")
 async def upload_attachment(
@@ -534,114 +686,146 @@ async def upload_attachment(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user)
 ):
-    try:
-        file_ext = file.filename.split(".")[-1]
-        unique_filename = f"{uuid4().hex}.{file_ext}"
-        file_path = f"uploads/{unique_filename}"
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        file_size_mb = os.path.getsize(file_path) / (1024 * 1024)
-        new_attachment = {
-            "attachment_id": f"att_{uuid4().hex[:8]}",
-            "patient_id": patient_id,
-            "folder_id": folder_id,
-            "name": file.filename,
-            "type": file.content_type,
-            "size": f"{file_size_mb:.2f} MB",
-            "date": date.today().isoformat(),
-            "file_url": f"/uploads/{unique_filename}",
-            "file_path": file_path
-        }
-        await db.attachments.insert_one(new_attachment)
-        del new_attachment["_id"]
-        await log_audit_access(user, "UPLOAD_ANEXO", patient_id)
-        return new_attachment
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao salvar arquivo: {str(e)}")
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(patient_id, user)
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        raise HTTPException(status_code=400, detail="Tipo de arquivo não permitido.")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Arquivo maior que 25 MB.")
+    unique_filename = f"{uuid4().hex}.{ext}"
+    rel_dir = os.path.join("uploads", tenant_id(user), patient_id)
+    os.makedirs(rel_dir, exist_ok=True)
+    file_path = os.path.join(rel_dir, unique_filename)
+    with open(file_path, "wb") as buffer:
+        buffer.write(data)
+    attachment_id = f"att_{uuid4().hex[:12]}"
+    new_attachment = stamp_tenant({
+        "attachment_id": attachment_id,
+        "patient_id": patient_id,
+        "folder_id": folder_id,
+        "name": os.path.basename(file.filename or unique_filename),
+        "type": file.content_type,
+        "size": f"{len(data) / (1024 * 1024):.2f} MB",
+        "date": date.today().isoformat(),
+        "file_url": f"/api/attachments/{attachment_id}/download",
+        "file_path": file_path,
+    }, user)
+    await db.attachments.insert_one(new_attachment)
+    new_attachment.pop("_id", None)
+    await log_audit_access(user, "UPLOAD_ANEXO", patient_id)
+    return new_attachment
 
 @api_router.get("/attachments")
-async def get_attachments(patient_id: str):
-    attachments = await db.attachments.find({"patient_id": patient_id}).to_list(100)
+async def get_attachments(patient_id: str, user: User = Depends(get_current_user)):
+    await verify_patient_ownership(patient_id, user)
+    attachments = await db.attachments.find(
+        tenant_filter(user, {"patient_id": patient_id})).to_list(100)
     for a in attachments:
         a["_id"] = str(a["_id"])
+        a.pop("file_path", None)
     return attachments
 
-@api_router.delete("/attachments/{attachment_id}")
-async def delete_attachment(attachment_id: str):
-    attachment = await db.attachments.find_one({"attachment_id": attachment_id})
+async def _scoped_attachment(attachment_id: str, user: User) -> dict:
+    attachment = await db.attachments.find_one(
+        tenant_filter(user, {"attachment_id": attachment_id}))
     if not attachment:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado")
-    if os.path.exists(attachment["file_path"]):
-        os.remove(attachment["file_path"])
-    await db.attachments.delete_one({"attachment_id": attachment_id})
+    if user.role == "patient":
+        await verify_patient_ownership(attachment["patient_id"], user)
+    return attachment
+
+@api_router.delete("/attachments/{attachment_id}")
+async def delete_attachment(attachment_id: str, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    attachment = await _scoped_attachment(attachment_id, user)
+    path = os.path.realpath(attachment.get("file_path", ""))
+    if path.startswith(os.path.realpath("uploads")) and os.path.exists(path):
+        os.remove(path)
+    await db.attachments.delete_one(tenant_filter(user, {"attachment_id": attachment_id}))
     return {"msg": "Arquivo deletado com sucesso"}
+
+@api_router.get("/attachments/{attachment_id}/download")
+async def download_attachment(attachment_id: str, user: User = Depends(get_current_user)):
+    attachment = await _scoped_attachment(attachment_id, user)
+    path = os.path.realpath(attachment.get("file_path", ""))
+    allowed_roots = (os.path.realpath("uploads"), os.path.realpath("storage_data"))
+    if not path.startswith(allowed_roots) or not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado no servidor.")
+    await log_audit_access(user, "DOWNLOAD_ARQUIVO_SIGILOSO", attachment.get("patient_id"))
+    return FileResponse(path, filename=attachment.get("name"))
 
 @api_router.get("/attachments/download")
 async def secure_download_file(file_url: str, patient_id: str = None, user: User = Depends(get_current_user)):
-    safe_path = os.path.normpath(f"./{file_url}")
-    if not safe_path.startswith("uploads") and not safe_path.startswith("storage_data"):
-        raise HTTPException(status_code=403, detail="Acesso não autorizado a esta pasta.")
-    if not os.path.exists(safe_path):
-        raise HTTPException(status_code=404, detail="Arquivo não encontrado no servidor.")
-    await log_audit_access(user, "DOWNLOAD_ARQUIVO_SIGILOSO", patient_id or "Desconhecido")
-    return FileResponse(safe_path)
+    # Compat: resolve pelo registro do anexo, nunca pelo caminho cru.
+    attachment = await db.attachments.find_one(
+        tenant_filter(user, {"$or": [{"file_url": file_url}, {"file_path": file_url.lstrip("/") }]}))
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+    return await download_attachment(attachment["attachment_id"], user)
 
 @api_router.post("/reports")
-async def create_report(report: ReportCreate):
+async def create_report(report: ReportCreate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(report.patient_id, user)
     new_report = report.model_dump()
     new_report["report_id"] = f"rep_{uuid.uuid4().hex[:8]}"
     new_report["date"] = date.today().isoformat()
+    stamp_tenant(new_report, user)
     await db.reports.insert_one(new_report)
     del new_report["_id"]
     return new_report
 
 @api_router.put("/reports/{report_id}")
-async def update_report(report_id: str, report: ReportCreate):
+async def update_report(report_id: str, report: ReportCreate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(report.patient_id, user)
     updated_data = report.model_dump()
     updated_data["date"] = date.today().isoformat()
-    result = await db.reports.update_one({"report_id": report_id}, {"$set": updated_data})
+    result = await db.reports.update_one(tenant_filter(user, {"report_id": report_id}), {"$set": updated_data})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Relatório não encontrado")
     return {"msg": "Relatório atualizado com sucesso"}
 
 @api_router.get("/reports")
 async def get_reports(patient_id: Optional[str] = None, user: User = Depends(get_current_user)):
-    q = {"patient_id": patient_id} if patient_id else {}
+    if patient_id:
+        await verify_patient_ownership(patient_id, user)
+    q = tenant_filter(user, {"patient_id": patient_id} if patient_id else None)
     reports = await db.reports.find(q).to_list(100)
     for r in reports:
         r["_id"] = str(r["_id"])
     return reports
 
 @api_router.delete("/reports/{report_id}")
-async def delete_report(report_id: str):
-    await db.reports.delete_one({"report_id": report_id})
+async def delete_report(report_id: str, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await db.reports.delete_one(tenant_filter(user, {"report_id": report_id}))
     return {"msg": "Relatório deletado com sucesso"}
 
 @api_router.post("/protocols")
-async def save_protocol(protocol: ProtocolUpdate):
+async def save_protocol(protocol: ProtocolUpdate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(protocol.patient_id, user)
     data = protocol.model_dump()
     if data["protocol_key"] == "qvv":
-        respostas = data.get("answers", {})
-        bruto_fisico = sum([float(respostas.get(f"q{i}", 1)) for i in [1, 2, 3, 6, 7, 9]])
-        bruto_socio = sum([float(respostas.get(f"q{i}", 1)) for i in [4, 5, 8, 10]])
-        bruto_total = bruto_fisico + bruto_socio
-        escore_fisico = 100 - (((bruto_fisico - 6) / 24) * 100)
-        escore_socio = 100 - (((bruto_socio - 4) / 16) * 100)
-        escore_total = 100 - (((bruto_total - 10) / 40) * 100)
-        data["domains"] = {
-            "fisico": round(escore_fisico, 2),
-            "socio_emocional": round(escore_socio, 2),
-            "total": round(escore_total, 2)
-        }
+        try:
+            data["domains"] = qvv_scores(data.get("answers", {}))
+            data["score"] = data["domains"]["total"]
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    stamp_tenant(data, user)
     await db.protocols.update_one(
-        {"patient_id": data["patient_id"], "protocol_key": data["protocol_key"]},
+        tenant_filter(user, {"patient_id": data["patient_id"], "protocol_key": data["protocol_key"]}),
         {"$set": data}, upsert=True
     )
     return {"msg": "Protocolo salvo com sucesso", "domains_calculados": data.get("domains")}
 
 @api_router.get("/protocols")
-async def get_protocols(patient_id: str):
-    protocols = await db.protocols.find({"patient_id": patient_id}).to_list(100)
+async def get_protocols(patient_id: str, user: User = Depends(get_current_user)):
+    await verify_patient_ownership(patient_id, user)
+    protocols = await db.protocols.find(tenant_filter(user, {"patient_id": patient_id})).to_list(100)
     result = {"qvv": None, "capeV": None, "idv10": None, "esv": None}
     for p in protocols:
         key = p["protocol_key"]
@@ -653,25 +837,81 @@ async def get_protocols(patient_id: str):
             }
     return result
 
+
+PROTOCOL_QUESTIONS = {
+    "qvv": [f"QVV item {i}" for i in range(1, 11)],
+    "idv10": [f"IDV-10 item {i}" for i in range(1, 11)],
+    "esv": [f"ESV item {i}" for i in range(1, 31)],
+}
+
+@api_router.post("/patients/{patient_id}/protocols/{protocol_key}/invite")
+async def invite_protocol(patient_id: str, protocol_key: str, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(patient_id, user)
+    if protocol_key not in PROTOCOL_QUESTIONS:
+        raise HTTPException(status_code=400, detail="Protocolo sem formulário público.")
+    import secrets as _secrets
+    token = _secrets.token_urlsafe(32)
+    await db.protocol_invites.insert_one({
+        "token_hash": hash_token(token), "patient_id": patient_id,
+        "protocol_key": protocol_key, "clinic_id": tenant_id(user),
+        "owner_user_id": tenant_id(user), "used": False,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()})
+    return {"invite_link": f"/forms/protocolo/{token}", "expires_in_days": 7}
+
+async def _protocol_invite(token: str) -> dict:
+    inv = await db.protocol_invites.find_one({"token_hash": hash_token(token), "used": False})
+    if not inv or inv.get("expires_at", "") < datetime.now(timezone.utc).isoformat():
+        raise HTTPException(status_code=404, detail="Link inválido ou expirado.")
+    return inv
+
+@api_router.get("/public/protocols/{token}")
+async def public_protocol_form(token: str):
+    inv = await _protocol_invite(token)
+    return {"protocol_key": inv["protocol_key"],
+            "questions": PROTOCOL_QUESTIONS[inv["protocol_key"]]}
+
+@api_router.post("/public/protocols/{token}")
+async def submit_public_protocol(token: str, payload: dict):
+    inv = await _protocol_invite(token)
+    answers = payload.get("answers") or {}
+    data = {"patient_id": inv["patient_id"], "protocol_key": inv["protocol_key"],
+            "answers": answers, "summary": "", "tip": "", "score": 0,
+            "date": date.today().isoformat(),
+            "clinic_id": inv["clinic_id"], "owner_user_id": inv["owner_user_id"],
+            "source": "public_form"}
+    if inv["protocol_key"] == "qvv":
+        try:
+            data["domains"] = qvv_scores(answers)
+            data["score"] = data["domains"]["total"]
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    await db.protocols.update_one(
+        {"clinic_id": inv["clinic_id"], "patient_id": inv["patient_id"],
+         "protocol_key": inv["protocol_key"]}, {"$set": data}, upsert=True)
+    await db.protocol_invites.update_one({"_id": inv["_id"]}, {"$set": {"used": True}})
+    return {"ok": True}
+
 @api_router.delete("/protocols/{patient_id}/{protocol_key}")
-async def delete_protocol(patient_id: str, protocol_key: str):
-    await db.protocols.delete_one({"patient_id": patient_id, "protocol_key": protocol_key})
+async def delete_protocol(patient_id: str, protocol_key: str, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
+    await verify_patient_ownership(patient_id, user)
+    await db.protocols.delete_one(tenant_filter(user, {"patient_id": patient_id, "protocol_key": protocol_key}))
     return {"msg": "Protocolo resetado"}
 
 @api_router.get("/appointments")
 async def list_appointments(user: User = Depends(get_current_user)):
-    return await db.appointments.find({}, {"_id": 0}).sort("start", 1).to_list(1000)
+    require_roles(user, "doctor", "secretary")
+    return await db.appointments.find(tenant_filter(user), {"_id": 0}).sort("start", 1).to_list(1000)
 
 @api_router.post("/appointments")
 async def create_appointment(payload: AppointmentCreate, user: User = Depends(get_current_user)):
-    owner_id = user.user_id
+    require_roles(user, "doctor", "secretary")
+    owner_id = tenant_id(user)
     patient_name = payload.title or "Evento"
-
     if payload.type == "paciente" and payload.patient_id:
-        pat = await db.patients.find_one({"patient_id": payload.patient_id}, {"_id": 0})
-        if not pat:
-            raise HTTPException(status_code=404, detail="Paciente não encontrado")
-        owner_id = pat["owner_user_id"]
+        pat = await verify_patient_ownership(payload.patient_id, user)
         patient_name = pat["name"]
 
     occurrences = 1
@@ -691,6 +931,7 @@ async def create_appointment(payload: AppointmentCreate, user: User = Depends(ge
         delta = timedelta(days=i * step_days)
         doc = {
             "appointment_id": f"apt_{uuid.uuid4().hex[:12]}",
+            "clinic_id": tenant_id(user),
             "owner_user_id": owner_id,
             "patient_id": payload.patient_id or "",
             "patient_name": patient_name,
@@ -713,27 +954,29 @@ async def create_appointment(payload: AppointmentCreate, user: User = Depends(ge
 
 @api_router.put("/templates/{template_id}/toggle")
 async def toggle_template(template_id: str, payload: dict, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
     await db.templates.update_one(
-        {"id": template_id},
+        tenant_filter(user, {"id": template_id}),
         {"$set": {"active": payload.get("active", True)}}
     )
     return {"status": "success"}
 
 @api_router.delete("/templates/{template_id}")
 async def delete_template(template_id: str, user: User = Depends(get_current_user)):
-    await db.templates.delete_one({"id": template_id})
+    require_roles(user, "doctor", "secretary")
+    await db.templates.delete_one(tenant_filter(user, {"id": template_id}))
     return {"status": "success"}
 
 @api_router.delete("/voice/challenges/attempts/{attempt_id}")
 async def delete_challenge_attempt(attempt_id: str, user: User = Depends(get_current_user)):
-    doc = await db.voice_challenges.find_one({"attempt_id": attempt_id}, {"_id": 0})
+    doc = await db.voice_challenges.find_one(tenant_filter(user, {"attempt_id": attempt_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404)
     try:
         get_storage().delete(doc["storage_key"])
     except Exception:
         pass
-    await db.voice_challenges.delete_one({"attempt_id": attempt_id})
+    await db.voice_challenges.delete_one(tenant_filter(user, {"attempt_id": attempt_id}))
     return {"ok": True}
 
 @api_router.get("/voice/challenges/audio/{attempt_id}/download")
@@ -743,7 +986,7 @@ async def download_challenge_audio(
     background_tasks: BackgroundTasks = BackgroundTasks(),
     user: User = Depends(get_current_user)
 ):
-    doc = await db.voice_challenges.find_one({"attempt_id": attempt_id}, {"_id": 0})
+    doc = await db.voice_challenges.find_one(tenant_filter(user, {"attempt_id": attempt_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Análise não encontrada")
 
@@ -779,10 +1022,10 @@ async def download_challenge_audio(
 # ==========================================
 @api_router.post("/voice/analyses/{analysis_id}/report")
 async def voice_report(analysis_id: str, user: User = Depends(get_current_user)):
-    doc = await db.voice_analyses.find_one({"analysis_id": analysis_id}, {"_id": 0})
+    doc = await db.voice_analyses.find_one(tenant_filter(user, {"analysis_id": analysis_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Análise não encontrada")
-    pat = await db.patients.find_one({"patient_id": doc["patient_id"]}, {"_id": 0}) or {"name": doc.get("patient_name", "Paciente")}
+    pat = await verify_patient_ownership(doc["patient_id"], user)
 
     prompt = build_clinical_prompt(pat, doc.get("metrics") or {}, doc.get("notes") or "")
 
@@ -820,7 +1063,7 @@ async def voice_report(analysis_id: str, user: User = Depends(get_current_user))
             yield f"data: {json.dumps({'delta': fallback})}\n\n"
 
         await db.voice_analyses.update_one(
-            {"analysis_id": analysis_id},
+            tenant_filter(user, {"analysis_id": analysis_id}),
             {"$set": {"report": full_report, "report_generated_at": datetime.now(timezone.utc).isoformat()}}
         )
         yield f"data: {json.dumps({'done': True, 'report': full_report})}\n\n"
@@ -829,26 +1072,35 @@ async def voice_report(analysis_id: str, user: User = Depends(get_current_user))
 
 @api_router.patch("/appointments/{appointment_id}")
 async def update_appointment(appointment_id: str, payload: dict, user: User = Depends(get_current_user)):
-    await db.appointments.update_one({"appointment_id": appointment_id}, {"$set": payload})
-    return await db.appointments.find_one({"appointment_id": appointment_id}, {"_id": 0})
+    require_roles(user, "doctor", "secretary")
+    for k in ("appointment_id", "owner_user_id", "clinic_id", "_id", "patient_id"):
+        payload.pop(k, None)
+    await db.appointments.update_one(tenant_filter(user, {"appointment_id": appointment_id}), {"$set": payload})
+    return await db.appointments.find_one(tenant_filter(user, {"appointment_id": appointment_id}), {"_id": 0})
 
 @api_router.delete("/appointments/{appointment_id}")
 async def delete_appointment(appointment_id: str, user: User = Depends(get_current_user)):
-    await db.appointments.delete_one({"appointment_id": appointment_id})
+    require_roles(user, "doctor", "secretary")
+    await db.appointments.delete_one(tenant_filter(user, {"appointment_id": appointment_id}))
     return {"ok": True}
 
 @api_router.get("/records")
 async def get_records(patient_id: str, user: User = Depends(get_current_user)):
-    registros = await db.records.find({"patient_id": patient_id}).to_list(length=100)
+    await verify_patient_ownership(patient_id, user)
+    registros = await db.records.find(tenant_filter(user, {"patient_id": patient_id})).to_list(length=100)
     for r in registros:
         r["_id"] = str(r["_id"])
     return registros
 
 @api_router.post("/records")
 async def create_record(record: SoapCreate, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor")
+    await verify_patient_ownership(record.patient_id, user)
     data = record.model_dump()
     data["record_id"] = f"rec_{uuid.uuid4().hex[:12]}"
-    data["owner_user_id"] = user.user_id
+    data["clinic_id"] = tenant_id(user)
+    data["owner_user_id"] = tenant_id(user)
+    data["author_user_id"] = user.user_id
     data["created_at"] = datetime.now(timezone.utc).isoformat()
     await db.records.insert_one(data)
     await log_audit_access(user, "NOVA_EVOLUCAO_CLINICA", record.patient_id)
@@ -856,8 +1108,8 @@ async def create_record(record: SoapCreate, user: User = Depends(get_current_use
 
 @api_router.get("/reports/evolution/compile")
 async def compile_soap_history(patient_id: str, user: User = Depends(get_current_user)):
-    pat = await db.patients.find_one({"patient_id": patient_id}) or {"name": "Paciente"}
-    records = await db.records.find({"patient_id": patient_id}).sort("session_date", 1).to_list(500)
+    pat = await verify_patient_ownership(patient_id, user)
+    records = await db.records.find(tenant_filter(user, {"patient_id": patient_id})).sort("session_date", 1).to_list(500)
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4)
@@ -891,7 +1143,8 @@ async def compile_soap_history(patient_id: str, user: User = Depends(get_current
 # ==========================================
 @api_router.get("/dashboard/stats")
 async def dashboard_stats(user: User = Depends(get_current_user)):
-    all_patients = await db.patients.find({}, {"_id": 0}).to_list(1000)
+    require_roles(user, "doctor", "secretary")
+    all_patients = await db.patients.find(tenant_filter(user), {"_id": 0}).to_list(1000)
     active_patients = [p for p in all_patients if p.get("status", "active") == "active"]
     
     now = datetime.now(timezone.utc)
@@ -899,16 +1152,31 @@ async def dashboard_stats(user: User = Depends(get_current_user)):
     tomorrow = (now + timedelta(days=1)).date().isoformat()
     week_end = (now + timedelta(days=7)).date().isoformat()
 
-    apts_today = await db.appointments.find({"start": {"$gte": today, "$lt": tomorrow}}, {"_id": 0}).to_list(200)
-    apts_week = await db.appointments.count_documents({"start": {"$gte": today, "$lt": week_end}})
-    records_count = await db.records.count_documents({})
+    apts_today = await db.appointments.find(tenant_filter(user, {"start": {"$gte": today, "$lt": tomorrow}}), {"_id": 0}).to_list(200)
+    apts_week = await db.appointments.count_documents(tenant_filter(user, {"start": {"$gte": today, "$lt": week_end}}))
+    records_count = await db.records.count_documents(tenant_filter(user))
 
     total_p = len(all_patients) or 1
-    pediatric_count = sum(1 for p in all_patients if (p.get("age") is not None and int(p.get("age", 30)) <= 12))
-    bi_pediatric_pct = round((pediatric_count / total_p) * 100) if all_patients else 45
-    bi_active_pct = round((len(active_patients) / total_p) * 100) if all_patients else 85
+    pediatric_count = sum(1 for p in all_patients if ((age_from_birth_date(p.get("birth_date")) if p.get("birth_date") else p.get("age")) or 99) <= 12)
+    bi_pediatric_pct = round((pediatric_count / total_p) * 100) if all_patients else 0
+    bi_active_pct = round((len(active_patients) / total_p) * 100) if all_patients else 0
 
+    all_apts = await db.appointments.find(tenant_filter(user), {"_id": 0}).to_list(2000)
+    def _pct(part, whole):
+        return round(100 * part / whole) if whole else 0
+    presential = sum(1 for a in all_apts if a.get("mode") != "telehealth")
+    done = sum(1 for a in all_apts if a.get("status") == "done")
+    no_show = sum(1 for a in all_apts if a.get("status") == "no_show")
+    linked = sum(1 for p in all_patients if p.get("linked_user_id"))
+    acts = await db.activities.find(tenant_filter(user)).to_list(2000)
+    act_days = [d for a in acts for d in (a.get("days_completed") or [])]
     return {
+        "bi_presential_pct": _pct(presential, len(all_apts)),
+        "bi_online_pct": _pct(len(all_apts) - presential, len(all_apts)),
+        "bi_presence_pct": _pct(done, done + no_show),
+        "bi_absence_pct": _pct(no_show, done + no_show),
+        "bi_app_adoption": f"{_pct(linked, len(all_patients))}%" if all_patients else "sem dados",
+        "bi_app_exercises": f"{_pct(sum(1 for d in act_days if d), len(act_days))}%" if act_days else "sem dados",
         "total_patients": len(active_patients),
         "appointments_today": len(apts_today),
         "appointments_week": apts_week,
@@ -922,47 +1190,40 @@ async def dashboard_stats(user: User = Depends(get_current_user)):
 
 @api_router.get("/portal/dashboard")
 async def get_patient_portal_dashboard(user: User = Depends(get_current_user)):
-    email_clean = user.email.strip().lower() if user.email else ""
-    primeiro_nome = user.name.split()[0].lower() if user.name else "paciente"
-
-    query_conds = []
-    if email_clean: query_conds.append({"email": {"$regex": f"^{email_clean}$", "$options": "i"}})
-    if primeiro_nome and primeiro_nome != "paciente": query_conds.append({"name": {"$regex": f"^{primeiro_nome}", "$options": "i"}})
-
-    patient_record = await db.patients.find_one({"$or": query_conds}) if query_conds else await db.patients.find_one({})
-    p_ids = []
-    if patient_record:
-        if "_id" in patient_record: p_ids.append(str(patient_record["_id"]))
-        if "patient_id" in patient_record: p_ids.append(str(patient_record["patient_id"]))
-
-    user_record = await db.users.find_one({"email": user.email})
-    notif_settings = (user_record or {}).get("notif_settings") or (patient_record or {}).get("notif_settings") or {
+    require_roles(user, "patient")
+    patient_record = await db.patients.find_one(
+        {"linked_user_id": user.user_id}, {"_id": 0})
+    if not patient_record:
+        raise HTTPException(status_code=404, detail="Paciente não vinculado a esta conta.")
+    pid = patient_record["patient_id"]
+    user_record = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    notif_settings = (user_record or {}).get("notif_settings") or {
         "whatsapp": True, "sessionReminders": True, "diaryAlerts": True, "vocalTips": False
     }
-
-    hoje_str = datetime.now().isoformat()[:10]
-    todas_sessoes = await db.appointments.find({"start": {"$gte": hoje_str}}).sort("start", 1).to_list(100)
-    proxima_sessao = None
-    if todas_sessoes:
-        proxima_sessao = todas_sessoes[0]
-        proxima_sessao["_id"] = str(proxima_sessao["_id"])
+    hoje_str = datetime.now(timezone.utc).isoformat()[:10]
+    sessoes = await db.appointments.find(
+        tenant_filter(user, {"patient_id": pid, "start": {"$gte": hoje_str}}),
+        {"_id": 0}).sort("start", 1).to_list(20)
+    proxima_sessao = sessoes[0] if sessoes else None
+    if proxima_sessao:
         proxima_sessao["start_time"] = proxima_sessao.get("start")
-
-    diarios = await db.templates.find({"active": True}).to_list(50)
+    diarios = await db.templates.find(
+        tenant_filter(user, {"active": True})).to_list(50)
     for d in diarios:
         d["_id"] = str(d["_id"])
-
+    atividades_bd = await db.activities.find(
+        tenant_filter(user, {"patient_id": pid, "status": "in_progress"})).to_list(100)
     atividades_reais = []
-    q_act = {"patient_id": {"$in": p_ids}, "status": "in_progress"} if p_ids else {"status": "in_progress"}
-    atividades_bd = await db.activities.find(q_act).to_list(100)
     for act in atividades_bd:
         act["_id"] = str(act["_id"])
         act["id"] = act.get("activity_id") or str(act["_id"])
         atividades_reais.append(act)
-
+    primeiro_nome = (patient_record.get("name") or user.name).split()[0]
     return {
         "status": "success",
-        "patient": {"name": patient_record.get("name", user.name) if patient_record else user.name, "first_name": primeiro_nome.capitalize(), "email": user.email},
+        "patient": {"name": patient_record.get("name", user.name),
+                    "first_name": primeiro_nome, "email": user.email,
+                    "patient_id": pid},
         "nextSession": proxima_sessao,
         "diaries": diarios,
         "settings": notif_settings,
@@ -971,8 +1232,14 @@ async def get_patient_portal_dashboard(user: User = Depends(get_current_user)):
 
 @api_router.post("/portal/activities/complete")
 async def complete_patient_activity(payload: dict, user: User = Depends(get_current_user)):
+    require_roles(user, "patient")
+    pat = await db.patients.find_one({"linked_user_id": user.user_id}, {"patient_id": 1})
+    if not pat:
+        raise HTTPException(status_code=404, detail="Paciente não vinculado.")
     act_id = payload.get("activity_id") or payload.get("id")
     await db.patient_records.insert_one({
+        "clinic_id": tenant_id(user), "owner_user_id": tenant_id(user),
+        "patient_id": pat["patient_id"],
         "patient_email": user.email.lower().strip(),
         "type": "activity_completed",
         "activity_id": act_id,
@@ -980,7 +1247,8 @@ async def complete_patient_activity(payload: dict, user: User = Depends(get_curr
         "timestamp": datetime.now(timezone.utc).isoformat()
     })
     if act_id:
-        act = await db.activities.find_one({"$or": [{"activity_id": act_id}, {"id": act_id}]})
+        act = await db.activities.find_one(tenant_filter(user,
+            {"patient_id": pat["patient_id"], "$or": [{"activity_id": act_id}, {"id": act_id}]}))
         if act:
             days = act.get("days_completed", [False]*7)
             for i in range(len(days)):
@@ -992,7 +1260,13 @@ async def complete_patient_activity(payload: dict, user: User = Depends(get_curr
 
 @api_router.post("/portal/diaries/submit")
 async def submit_patient_diary(payload: dict, user: User = Depends(get_current_user)):
+    require_roles(user, "patient")
+    pat = await db.patients.find_one({"linked_user_id": user.user_id}, {"patient_id": 1})
+    if not pat:
+        raise HTTPException(status_code=404, detail="Paciente não vinculado.")
     await db.patient_records.insert_one({
+        "clinic_id": tenant_id(user), "owner_user_id": tenant_id(user),
+        "patient_id": pat["patient_id"],
         "patient_email": user.email.lower().strip(),
         "type": "diary_submitted",
         "diary_id": payload.get("diary_id"),
@@ -1004,7 +1278,7 @@ async def submit_patient_diary(payload: dict, user: User = Depends(get_current_u
 
 @api_router.post("/portal/settings")
 async def save_portal_settings(payload: dict, user: User = Depends(get_current_user)):
-    await db.users.update_one({"email": user.email}, {"$set": {"notif_settings": payload}}, upsert=True)
+    await db.users.update_one({"user_id": user.user_id}, {"$set": {"notif_settings": payload}})
     return {"status": "success"}
 
 
@@ -1027,7 +1301,9 @@ Você é um assistente, não um médico. Nunca emita diagnósticos estruturais d
 
 @api_router.post("/copilot/chat")
 async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor")
     await db.copilot_messages.insert_one({
+        "clinic_id": tenant_id(user),
         "session_id": payload.session_id, "user_id": user.user_id,
         "role": "user", "content": payload.message,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -1041,11 +1317,11 @@ async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current
     contexto_paciente = ""
     if payload.patient_id:
         try:
-            pat = await db.patients.find_one({"patient_id": payload.patient_id})
+            pat = await verify_patient_ownership(payload.patient_id, user)
             if pat:
-                challenges = await db.voice_challenges.find({"patient_id": payload.patient_id}).to_list(3)
-                protocols = await db.protocols.find({"patient_id": payload.patient_id}).to_list(3)
-                contexto_paciente = f"\n\n--- DADOS DO PRONTUÁRIO SELECIONADO ---\nPaciente: {pat.get('name', 'N/A')} | Idade: {pat.get('age', 'N/A')}\n"
+                challenges = await db.voice_challenges.find(tenant_filter(user, {"patient_id": payload.patient_id})).to_list(3)
+                protocols = await db.protocols.find(tenant_filter(user, {"patient_id": payload.patient_id})).to_list(3)
+                contexto_paciente = f"\n\n--- DADOS DO PRONTUÁRIO SELECIONADO (anonimizado) ---\nPaciente: [PACIENTE] | Idade: {pat.get('age', 'N/A')}\n"
                 if challenges:
                     contexto_paciente += "\nTESTES ACÚSTICOS RECENTES:\n"
                     for c in challenges:
@@ -1099,6 +1375,7 @@ async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current
 
         try:
             await db.copilot_messages.insert_one({
+                "clinic_id": tenant_id(user),
                 "session_id": payload.session_id, "user_id": user.user_id,
                 "role": "assistant", "content": full_report,
                 "created_at": datetime.now(timezone.utc).isoformat(),
@@ -1111,18 +1388,20 @@ async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current
 
 @api_router.get("/copilot/history/{session_id}")
 async def copilot_history(session_id: str, user: User = Depends(get_current_user)):
-    return await db.copilot_messages.find({"session_id": session_id}, {"_id": 0}).sort("created_at", 1).to_list(200)
+    return await db.copilot_messages.find({"session_id": session_id, "user_id": user.user_id}, {"_id": 0}).sort("created_at", 1).to_list(200)
 
 @api_router.post("/copilot/analytics")
 async def clinical_analytics(payload: AnalyticsRequest, user: User = Depends(get_current_user)):
-    records = await db.records.find({"patient_id": payload.patient_id}).sort("session_date", -1).to_list(15)
+    require_roles(user, "doctor")
+    await verify_patient_ownership(payload.patient_id, user)
+    records = await db.records.find(tenant_filter(user, {"patient_id": payload.patient_id})).sort("session_date", -1).to_list(15)
     if len(records) < 2:
         return {"analytics": "Não há volume de registros suficiente para traçar um gráfico evolutivo. É necessário no mínimo 2 sessões."}
 
-    hist_txt = "\n\n".join([
+    hist_txt = anonymize_text("\n\n".join([
         f"Data: {r['session_date']} - Status: {r.get('attendance')}\nS: {r.get('subjective','')}\nO: {r.get('objective','')}\nA: {r.get('assessment','')}\nP: {r.get('plan','')}"
         for r in records
-    ])
+    ]))
     prompt = (
         "Você é uma IA de Auditoria Clínica especializada em Fonoaudiologia.\n"
         "Faça um 'Resumo Sistêmico do Paciente' avaliando o progresso, queixas que sumiram, engajamento e métricas que melhoraram em até 2 parágrafos.\n\n"
@@ -1154,7 +1433,7 @@ def analyze_audio(file_path: str):
         "duration_sec": 0.0, "phonation_time_sec": 0.0,
         "f0_mean_hz": 0.0, "f0_std_hz": 0.0,
         "jitter_local_pct": 0.0, "shimmer_local_pct": 0.0,
-        "hnr_db": 0.0, "intensity_db": 0.0, "cpp_db": 15.0,
+        "hnr_db": 0.0, "intensity_db": 0.0, "cpp_db": None,  # CPP não medido (sem Praat CPPS aqui)
         "pitch_timeline": {"time": [], "freq": []},
         "intensity_timeline": {"time": [], "db": []},
         "formants_timeline": {"time": [], "f1": [], "f2": [], "f3": []},
@@ -1242,16 +1521,16 @@ async def voice_upload(
     notes: Optional[str] = Form(None),
     user: User = Depends(get_current_user),
 ):
-    pat = await db.patients.find_one({"patient_id": patient_id}, {"_id": 0})
-    if not pat:
-        pat = await db.patients.find_one({}, {"_id": 0}) or {"patient_id": patient_id, "name": "Paciente", "owner_user_id": user.user_id}
-
+    require_roles(user, "doctor", "secretary")
+    pat = await verify_patient_ownership(patient_id, user)
     data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Arquivo maior que 25 MB.")
     analysis_id = f"vox_{uuid.uuid4().hex[:14]}"
     ct = (file.content_type or "").lower()
     ext_map = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav", "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/webm": ".webm", "video/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a"}
     ext = ext_map.get(ct, ".wav")
-    storage_key = f"voice/{user.user_id}/{patient_id}/{analysis_id}{ext}"
+    storage_key = f"voice/{tenant_id(user)}/{patient_id}/{analysis_id}{ext}"
 
     storage = get_storage()
     storage.save_bytes(storage_key, data)
@@ -1288,7 +1567,8 @@ async def voice_upload(
     })
 
     doc = {
-        "analysis_id": analysis_id, "owner_user_id": pat.get("owner_user_id") or user.user_id,
+        "clinic_id": tenant_id(user),
+        "analysis_id": analysis_id, "owner_user_id": tenant_id(user),
         "patient_id": patient_id, "patient_name": pat.get("name", "Paciente"),
         "task": task, "notes": notes, "storage_key": storage_key,
         "storage_backend": storage.kind, "content_type": ct or "application/octet-stream",
@@ -1308,31 +1588,33 @@ async def voice_upload(
 
 @api_router.get("/voice/analyses")
 async def list_voice_analyses(patient_id: Optional[str] = None, user: User = Depends(get_current_user)):
-    q = {"patient_id": patient_id} if patient_id else {}
+    if patient_id:
+        await verify_patient_ownership(patient_id, user)
+    q = tenant_filter(user, {"patient_id": patient_id} if patient_id else None)
     return await db.voice_analyses.find(q, {"_id": 0}).sort("created_at", -1).to_list(200)
 
 @api_router.get("/voice/analyses/{analysis_id}")
 async def get_voice_analysis(analysis_id: str, user: User = Depends(get_current_user)):
-    doc = await db.voice_analyses.find_one({"analysis_id": analysis_id}, {"_id": 0})
+    doc = await db.voice_analyses.find_one(tenant_filter(user, {"analysis_id": analysis_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404)
     return doc
 
 @api_router.delete("/voice/analyses/{analysis_id}")
 async def delete_voice_analysis(analysis_id: str, user: User = Depends(get_current_user)):
-    doc = await db.voice_analyses.find_one({"analysis_id": analysis_id}, {"_id": 0})
+    doc = await db.voice_analyses.find_one(tenant_filter(user, {"analysis_id": analysis_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404)
     try:
         get_storage().delete(doc["storage_key"])
     except:
         pass
-    await db.voice_analyses.delete_one({"analysis_id": analysis_id})
+    await db.voice_analyses.delete_one(tenant_filter(user, {"analysis_id": analysis_id}))
     return {"ok": True}
 
 @api_router.get("/voice/audio/{analysis_id}")
 async def voice_download(analysis_id: str, user: User = Depends(get_current_user)):
-    doc = await db.voice_analyses.find_one({"analysis_id": analysis_id}, {"_id": 0})
+    doc = await db.voice_analyses.find_one(tenant_filter(user, {"analysis_id": analysis_id}), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404)
     data = get_storage().read_bytes(doc["storage_key"])
@@ -1340,7 +1622,8 @@ async def voice_download(analysis_id: str, user: User = Depends(get_current_user
 
 @api_router.get("/voice_analysis")
 async def get_voice_analysis_history(patient_id: str, user: User = Depends(get_current_user)):
-    history = await db.voice_analyses.find({"patient_id": patient_id}).sort("created_at", -1).to_list(100)
+    await verify_patient_ownership(patient_id, user)
+    history = await db.voice_analyses.find(tenant_filter(user, {"patient_id": patient_id})).sort("created_at", -1).to_list(100)
     formatados = []
     for h in history:
         m = h.get("metrics") or {}
@@ -1359,69 +1642,65 @@ async def get_voice_analysis_history(patient_id: str, user: User = Depends(get_c
 
 @api_router.get("/voice_analysis/compare")
 async def compare_voice_analyses(id1: str, id2: str, user: User = Depends(get_current_user)):
-    try:
-        doc1 = await db.voice_analyses.find_one({"_id": ObjectId(id1)})
-        doc2 = await db.voice_analyses.find_one({"_id": ObjectId(id2)})
-    except:
-        doc1 = await db.voice_analyses.find_one({"analysis_id": id1})
-        doc2 = await db.voice_analyses.find_one({"analysis_id": id2})
-
+    async def _get(aid):
+        doc = await db.voice_analyses.find_one(
+            tenant_filter(user, {"analysis_id": aid}))
+        if not doc:
+            try:
+                doc = await db.voice_analyses.find_one(
+                    tenant_filter(user, {"_id": ObjectId(aid)}))
+            except Exception:
+                doc = None
+        return doc
+    doc1, doc2 = await _get(id1), await _get(id2)
     if not doc1 or not doc2:
         raise HTTPException(status_code=404, detail="Uma das análises não foi encontrada.")
-
+    if doc1.get("patient_id") != doc2.get("patient_id"):
+        raise HTTPException(status_code=400, detail="Análises de pacientes diferentes não são comparáveis.")
     docs = sorted([doc1, doc2], key=lambda x: str(x.get("created_at", "")))
     old_doc, new_doc = docs[0], docs[1]
-    m_old, m_new = old_doc.get("metrics", {}), new_doc.get("metrics", {})
+    m_old, m_new = old_doc.get("metrics") or {}, new_doc.get("metrics") or {}
 
     def calc_evolution(old_v, new_v, is_lower_better=True):
-        if old_v is None or new_v is None: return {"percentual": "N/A", "status": "neutro"}
+        if old_v is None or new_v is None:
+            return {"percentual": "N/A", "status": "neutro"}
         diff = new_v - old_v
-        pct = (diff / old_v) * 100 if old_v != 0 else 0
+        pct = (diff / abs(old_v)) * 100 if old_v != 0 else 0
         if diff < 0: status = "melhora" if is_lower_better else "piora"
         elif diff > 0: status = "piora" if is_lower_better else "melhora"
         else: status = "estavel"
         return {"percentual": f"{'+' if diff > 0 else ''}{pct:.1f}%", "status": status}
 
-    evolucao = {
-        "duracao": calc_evolution(m_old.get("duration", 7.92), m_new.get("duration", 8.10), False),
-        "f0": calc_evolution(m_old.get("f0_mean_hz", 98.5), m_new.get("f0_mean_hz", 102.3), False),
-        "f0_desvio": calc_evolution(m_old.get("f0_std_hz", 7.33), m_new.get("f0_std_hz", 5.12), True),
-        "jitter": calc_evolution(m_old.get("jitter_local_pct", 2.91), m_new.get("jitter_local_pct", 1.85), True),
-        "shimmer": calc_evolution(m_old.get("shimmer_local_pct", 7.07), m_new.get("shimmer_local_pct", 4.2), True),
-        "nhr": calc_evolution(m_old.get("nhr", 0.0), m_new.get("nhr", 0.0), True),
-        "hnr": calc_evolution(m_old.get("hnr", 14.19), m_new.get("hnr", 17.5), False),
-        "f1": calc_evolution(m_old.get("f1", 717), m_new.get("f1", 720), False),
-        "f2": calc_evolution(m_old.get("f2", 1539), m_new.get("f2", 1545), False),
-        "f3": calc_evolution(m_old.get("f3", 2662), m_new.get("f3", 2660), False),
-        "intensidade": calc_evolution(m_old.get("intensity", 60.75), m_new.get("intensity", 62.1), False),
-        "cpp": calc_evolution(m_old.get("cpp", 0.28), m_new.get("cpp", 0.32), False)
+    # Apenas métricas realmente medidas; ausente = None (nunca valor inventado).
+    KEYS = {
+        "duracao": ("duration_sec", False), "f0": ("f0_mean_hz", False),
+        "f0_desvio": ("f0_std_hz", True), "jitter": ("jitter_local_pct", True),
+        "shimmer": ("shimmer_local_pct", True), "hnr": ("hnr_db", False),
+        "intensidade": ("intensity_db", False), "cpp": ("cpp_db", False),
+    }
+    evolucao = {k: calc_evolution(m_old.get(src), m_new.get(src), lower)
+                for k, (src, lower) in KEYS.items()}
+    def _metrics(m):
+        return {k: (round(m[src], 2) if isinstance(m.get(src), (int, float)) else None)
+                for k, (src, _l) in KEYS.items()}
+    return {
+        "date_old": str(old_doc.get("created_at", "Data N/I"))[:10],
+        "date_new": str(new_doc.get("created_at", "Data N/I"))[:10],
+        "metrics_old": _metrics(m_old), "metrics_new": _metrics(m_new),
+        "evolution": evolucao,
     }
 
-    metrics_old = {
-        "duracao": round(m_old.get("duration", 7.92), 2), "f0": round(m_old.get("f0_mean_hz", 98.5), 2),
-        "f0_desvio": round(m_old.get("f0_std_hz", 7.33), 2), "jitter": round(m_old.get("jitter_local_pct", 2.91), 2),
-        "shimmer": round(m_old.get("shimmer_local_pct", 7.07), 2), "nhr": round(m_old.get("nhr", 0), 2),
-        "hnr": round(m_old.get("hnr", 14.19), 2), "f1": round(m_old.get("f1", 717), 2),
-        "f2": round(m_old.get("f2", 1539), 2), "f3": round(m_old.get("f3", 2662), 2),
-        "intensidade": round(m_old.get("intensity", 60.75), 2), "cpp": round(m_old.get("cpp", 0.28), 2)
-    }
-    metrics_new = {
-        "duracao": round(m_new.get("duration", 8.10), 2), "f0": round(m_new.get("f0_mean_hz", 102.3), 2),
-        "f0_desvio": round(m_new.get("f0_std_hz", 5.12), 2), "jitter": round(m_new.get("jitter_local_pct", 1.85), 2),
-        "shimmer": round(m_new.get("shimmer_local_pct", 4.2), 2), "nhr": round(m_new.get("nhr", 0), 2),
-        "hnr": round(m_new.get("hnr", 17.5), 2), "f1": round(m_new.get("f1", 720), 2),
-        "f2": round(m_new.get("f2", 1545), 2), "f3": round(m_new.get("f3", 2660), 2),
-        "intensidade": round(m_new.get("intensity", 62.1), 2), "cpp": round(m_new.get("cpp", 0.32), 2)
-    }
-    return {
-        "date_old": old_doc.get("created_at", "Data N/I")[:10],
-        "date_new": new_doc.get("created_at", "Data N/I")[:10],
-        "metrics_old": metrics_old, "metrics_new": metrics_new, "evolution": evolucao
-    }
+KNOWN_CHALLENGE_TYPES = {
+    "vogal_a_prolongada", "relacao_s_z", "metodo_lsvt_loud", "terapia_lax_vox",
+    "fonacao_reversa", "boca_chiusa", "trinado_labios", "glissando_sirene",
+    "messa_di_voce", "leitura_sobrearticulada", "fricativas_marcadas", "voo_do_aviao",
+}
 
 @api_router.get("/voice/challenges/catalog")
-async def voice_challenges_catalog():
-    catalog = await db.challenges.find({}).to_list(length=100)
+async def voice_challenges_catalog(user: User = Depends(get_current_user)):
+    catalog = await db.challenges.find(
+        {"$or": [{"clinic_id": tenant_id(user)}, {"clinic_id": {"$exists": False}}]}
+    ).to_list(length=100)
     for c in catalog:
         c["_id"] = str(c["_id"])
     return catalog
@@ -1435,15 +1714,22 @@ async def voice_challenge_attempt(
     notes: Optional[str] = Form(None),
     user: User = Depends(get_current_user),
 ):
-    pat = await db.patients.find_one({"patient_id": patient_id}, {"_id": 0}) or {"name": "Paciente", "owner_user_id": user.user_id}
+    # Tipos válidos = ids do catálogo do frontend (VoiceChallenges.jsx).
+    # Sem isto, qualquer string era aceita e gravada como desafio.
+    if challenge_type not in KNOWN_CHALLENGE_TYPES:
+        raise HTTPException(status_code=400, detail="Tipo de desafio vocal desconhecido.")
+    pat = await verify_patient_ownership(patient_id, user)
     data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Arquivo maior que 25 MB.")
     attempt_id = f"ch_{uuid.uuid4().hex[:14]}"
-    storage_key = f"challenges/{user.user_id}/{patient_id}/{attempt_id}.wav"
+    storage_key = f"challenges/{tenant_id(user)}/{patient_id}/{attempt_id}.wav"
     storage = get_storage()
     storage.save_bytes(storage_key, data)
     result = analyze_challenge(storage.local_path(storage_key), challenge_type)
     doc = {
-        "attempt_id": attempt_id, "owner_user_id": pat.get("owner_user_id") or user.user_id,
+        "clinic_id": tenant_id(user),
+        "attempt_id": attempt_id, "owner_user_id": tenant_id(user),
         "patient_id": patient_id, "patient_name": pat.get("name", "Paciente"),
         "challenge_type": challenge_type, "challenge_title": challenge_title,
         "notes": notes, "storage_key": storage_key, "storage_backend": storage.kind,
@@ -1457,7 +1743,9 @@ async def voice_challenge_attempt(
 
 @api_router.get("/voice/challenges/attempts")
 async def list_challenge_attempts(patient_id: Optional[str] = None, user: User = Depends(get_current_user)):
-    q = {"patient_id": patient_id} if patient_id else {}
+    if patient_id:
+        await verify_patient_ownership(patient_id, user)
+    q = tenant_filter(user, {"patient_id": patient_id} if patient_id else None)
     return await db.voice_challenges.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
 
 
@@ -1466,62 +1754,63 @@ async def list_challenge_attempts(patient_id: Optional[str] = None, user: User =
 # ==========================================
 @api_router.get("/team")
 async def get_team(user: User = Depends(get_current_user)):
-    members = await db.team.find({}).to_list(100)
+    require_roles(user, "doctor", "secretary")
+    members = await db.team.find(tenant_filter(user)).to_list(100)
     for m in members:
         m["_id"] = str(m["_id"])
-    if not members:
-        default_member = {
-            "id": f"team_{uuid.uuid4().hex[:8]}", "owner_user_id": user.user_id,
-            "name": "Willian Rafael", "email": "admin@clinica.com",
-            "role": "Fonoaudiólogo(a) Titular", "status": "Ativo", "isOwner": True,
-            "permissions": {"agenda": True, "clinical": True, "financial": True}
-        }
-        await db.team.insert_one(default_member)
-        default_member.pop("_id", None)
-        return [default_member]
+        m.pop("password", None); m.pop("password_hash", None); m.pop("invite_token", None)
     return members
 
 @api_router.post("/team")
 async def add_team_member(payload: dict, user: User = Depends(get_current_user)):
-    invite_token = uuid.uuid4().hex
-    doc = payload.copy()
-    doc["owner_user_id"] = user.user_id
+    require_roles(user, "doctor")
+    doc = {k: payload.get(k) for k in ("name", "email", "role", "permissions", "phone")}
+    doc["clinic_id"] = tenant_id(user)
+    doc["owner_user_id"] = tenant_id(user)
     doc["id"] = f"team_{uuid.uuid4().hex[:8]}"
     doc["status"] = "Pendente (Aguardando Senha)"
     doc["isOwner"] = False
-    doc["invite_token"] = invite_token
+    doc["invite_token"] = uuid.uuid4().hex
+    doc["invite_expires_at"] = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
     await db.team.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 @api_router.delete("/team/{member_id}")
 async def delete_team_member(member_id: str, user: User = Depends(get_current_user)):
-    await db.team.delete_one({"id": member_id})
+    require_roles(user, "doctor")
+    await db.team.delete_one(tenant_filter(user, {"id": member_id}))
+    await db.user_sessions.delete_many({"user_id": member_id})
     return {"status": "success"}
 
 @api_router.post("/team/setup")
 async def setup_team_member(payload: dict):
     token = payload.get("token")
-    member = await db.team.find_one({"invite_token": token})
-    if not member:
+    password = str(payload.get("password") or "")
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Senha deve ter ao menos 8 caracteres.")
+    member = await db.team.find_one({"invite_token": token}) if token else None
+    if not member or (member.get("invite_expires_at")
+                      and member["invite_expires_at"] < datetime.now(timezone.utc).isoformat()):
         raise HTTPException(status_code=400, detail="Token inválido ou expirado. Peça ao titular um novo convite.")
-
     await db.team.update_one(
         {"_id": member["_id"]},
         {"$set": {
             "cpf": payload.get("cpf"),
             "phone": payload.get("phone"),
-            "password": payload.get("password"),
+            "password_hash": hash_password(password),
             "status": "Ativo",
-            "invite_token": None
-        }}
+            "invite_token": None,
+            "invite_expires_at": None,
+        }, "$unset": {"password": ""}}
     )
     return {"status": "success", "message": "Conta ativada com sucesso."}
 
 
 @api_router.get("/settings")
 async def get_settings(user: User = Depends(get_current_user)):
-    settings = await db.settings.find_one({"owner_user_id": user.user_id}) or await db.settings.find_one({})
+    require_roles(user, "doctor", "secretary")
+    settings = await db.settings.find_one(tenant_filter(user))
     if not settings:
         return {"watermark": True, "logo_url": None, "signature_url": None, "icp_active": False}
     settings["_id"] = str(settings["_id"])
@@ -1529,25 +1818,55 @@ async def get_settings(user: User = Depends(get_current_user)):
 
 @api_router.post("/settings")
 async def update_settings(payload: dict, user: User = Depends(get_current_user)):
-    await db.settings.update_one({"owner_user_id": user.user_id}, {"$set": payload}, upsert=True)
+    # Configurações da clínica são do titular (UI já é master-only); sem isto
+    # até um paciente logado sobrescrevia as configurações da clínica.
+    require_roles(user, "doctor")
+    payload.pop("clinic_id", None); payload.pop("owner_user_id", None)
+    payload["clinic_id"] = tenant_id(user); payload["owner_user_id"] = tenant_id(user)
+    await db.settings.update_one(tenant_filter(user), {"$set": payload}, upsert=True)
     return {"status": "success"}
 
 @api_router.get("/templates")
 async def get_templates(user: User = Depends(get_current_user)):
-    templates = await db.templates.find({}).to_list(100)
+    require_roles(user, "doctor", "secretary")
+    templates = await db.templates.find(tenant_filter(user)).to_list(100)
     for t in templates:
         t["_id"] = str(t["_id"])
     return templates
 
 @api_router.post("/templates")
 async def add_template(payload: dict, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor", "secretary")
     doc = payload.copy()
-    doc["owner_user_id"] = user.user_id
+    doc["clinic_id"] = tenant_id(user)
+    doc["owner_user_id"] = tenant_id(user)
     doc["id"] = f"tpl_{uuid.uuid4().hex[:8]}"
     doc["active"] = True
     await db.templates.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+
+@api_router.get("/patients/{patient_id}/private-note")
+async def get_private_note(patient_id: str, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor")
+    await verify_patient_ownership(patient_id, user)
+    doc = await db.private_notes.find_one(
+        tenant_filter(user, {"patient_id": patient_id}), {"_id": 0})
+    return {"note": decrypt_secret(doc["note_enc"]) if doc else ""}
+
+@api_router.put("/patients/{patient_id}/private-note")
+async def save_private_note(patient_id: str, payload: dict, user: User = Depends(get_current_user)):
+    require_roles(user, "doctor")
+    await verify_patient_ownership(patient_id, user)
+    await db.private_notes.update_one(
+        tenant_filter(user, {"patient_id": patient_id}),
+        {"$set": {"patient_id": patient_id, "clinic_id": tenant_id(user),
+                  "owner_user_id": tenant_id(user),
+                  "note_enc": encrypt_secret(str(payload.get("note", ""))),
+                  "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True)
+    return {"ok": True}
 
 @api_router.get("/patients/{patient_id}/diaries")
 async def get_patient_diaries_history(patient_id: str, user: User = Depends(get_current_user)):
@@ -1555,7 +1874,8 @@ async def get_patient_diaries_history(patient_id: str, user: User = Depends(get_
     email_clean = (patient.get("email") or "").strip().lower()
     if not email_clean:
         return []
-    cursor = db.patient_records.find({"patient_email": {"$regex": f"^{email_clean}$", "$options": "i"}, "type": "diary_submitted"}).sort("timestamp", -1)
+    cursor = db.patient_records.find(tenant_filter(user,
+        {"patient_id": patient_id, "type": "diary_submitted"})).sort("timestamp", -1)
     respostas = await cursor.to_list(100)
     for r in respostas:
         r["_id"] = str(r["_id"])
@@ -1573,6 +1893,7 @@ async def get_system_audit_logs(
     user: User = Depends(get_current_user)
 ):
     """Retorna todo o histórico de atividades da clínica de forma legível."""
+    require_roles(user, "doctor")
     return await fetch_formatted_audit_logs(user, category, search, limit)
 
 
@@ -1581,12 +1902,14 @@ async def get_system_audit_logs(
 # ==========================================
 app.include_router(api_router)
 
+_cors_origins = [o.strip() for o in os.getenv(
+    "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"https?://.*",
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
     expose_headers=["Content-Disposition"],
 )
 

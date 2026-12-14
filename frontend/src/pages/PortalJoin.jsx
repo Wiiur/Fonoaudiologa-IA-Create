@@ -1,25 +1,33 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import api from "@/lib/api";
+import api, { googleLoginUrl } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Link2, LogIn } from "lucide-react";
+import { VERSION_LABEL } from "@/constants/version";
 
 export default function PortalJoin() {
   const loc = useLocation();
   const navigate = useNavigate();
   const { user, loading, checkAuth } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(null);
+  const authError = new URLSearchParams(loc.search).get("auth_error");
   const token = new URLSearchParams(loc.search).get("token");
 
   useEffect(() => {
     if (!token) navigate("/");
   }, [token, navigate]);
 
+  useEffect(() => {
+    api.get("/auth/google/status")
+      .then(({ data }) => setGoogleEnabled(Boolean(data.enabled)))
+      .catch(() => setGoogleEnabled(false));
+  }, []);
+
   const loginAndJoin = () => {
-    const redirectUrl = `${window.location.origin}/portal/join?token=${token}`;
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    window.location.href = googleLoginUrl(`/portal/join?token=${encodeURIComponent(token)}`);
   };
 
   const acceptInvite = async () => {
@@ -57,11 +65,26 @@ export default function PortalJoin() {
               {busy ? "Vinculando…" : "Aceitar e Entrar no Portal"}
             </Button>
           </>
+        ) : googleEnabled === false ? (
+          <p className="mt-6 text-sm text-stone-500 bg-stone-50 border border-stone-100 rounded-xl px-4 py-3">
+            O login com Google está em breve. Peça à sua clínica uma credencial
+            de e-mail/senha ou tente novamente mais tarde.
+          </p>
         ) : (
-          <Button data-testid="portal-join-login-btn" onClick={loginAndJoin} className="mt-6 w-full h-12 rounded-xl font-bold bg-[#D46F54] hover:bg-[#B75C46] text-white">
-            <LogIn size={16} className="mr-2" /> Entrar com Google
-          </Button>
+          <>
+            {authError && (
+              <p className="mt-4 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+                {authError === "beta_not_invited"
+                  ? "Este e-mail não corresponde ao convite. Entre com o e-mail convidado pela clínica."
+                  : "Não foi possível entrar com o Google. Tente novamente."}
+              </p>
+            )}
+            <Button data-testid="portal-join-login-btn" onClick={loginAndJoin} disabled={googleEnabled !== true} className="mt-6 w-full h-12 rounded-xl font-bold bg-[#D46F54] hover:bg-[#B75C46] text-white">
+              <LogIn size={16} className="mr-2" /> Entrar com Google
+            </Button>
+          </>
         )}
+        <p className="text-[11px] font-bold text-stone-400 mt-6">{VERSION_LABEL}</p>
       </div>
     </div>
   );

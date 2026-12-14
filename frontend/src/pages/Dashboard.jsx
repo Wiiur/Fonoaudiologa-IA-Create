@@ -224,16 +224,16 @@ export default function Dashboard() {
           <h3 className="text-sm font-bold text-stone-800 mb-5 flex items-center gap-2">
             <Users size={16} className="text-stone-400" /> Perfil Demográfico
           </h3>
-          <MetricBar title="Público-Alvo" label1="Pediatria" val1={stats?.bi_pediatric_pct ?? 45} color1="bg-sky-400" label2="Adulto" val2={stats?.bi_adult_pct ?? 55} color2="bg-indigo-500" />
-          <MetricBar title="Status Geral" label1="Ativos" val1={stats?.bi_active_pct ?? 85} color1="bg-emerald-400" label2="Inativos" val2={stats?.bi_inactive_pct ?? 15} color2="bg-stone-300" />
+          <MetricBar title="Público-Alvo" label1="Pediatria" val1={stats?.bi_pediatric_pct ?? 0} color1="bg-sky-400" label2="Adulto" val2={stats?.bi_adult_pct ?? 0} color2="bg-indigo-500" />
+          <MetricBar title="Status Geral" label1="Ativos" val1={stats?.bi_active_pct ?? 0} color1="bg-emerald-400" label2="Inativos" val2={stats?.bi_inactive_pct ?? 0} color2="bg-stone-300" />
         </div>
 
         <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
           <h3 className="text-sm font-bold text-stone-800 mb-5 flex items-center gap-2">
             <Calendar size={16} className="text-stone-400" /> Formato & Assiduidade
           </h3>
-          <MetricBar title="Modalidade Preferida" label1="Presencial" val1={stats?.bi_presential_pct ?? 70} color1="bg-[#D46F54]" label2="Online" val2={stats?.bi_online_pct ?? 30} color2="bg-amber-400" />
-          <MetricBar title="Assiduidade nas Sessões" label1="Presentes" val1={stats?.bi_presence_pct ?? 90} color1="bg-emerald-400" label2="Faltas" val2={stats?.bi_absence_pct ?? 10} color2="bg-rose-400" />
+          <MetricBar title="Modalidade Preferida" label1="Presencial" val1={stats?.bi_presential_pct ?? 0} color1="bg-[#D46F54]" label2="Online" val2={stats?.bi_online_pct ?? 0} color2="bg-amber-400" />
+          <MetricBar title="Assiduidade nas Sessões" label1="Presentes" val1={stats?.bi_presence_pct ?? 0} color1="bg-emerald-400" label2="Faltas" val2={stats?.bi_absence_pct ?? 0} color2="bg-rose-400" />
         </div>
 
         <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
@@ -243,9 +243,9 @@ export default function Dashboard() {
           <div className="mb-4">
             <div className="flex justify-between text-sm font-bold text-stone-700 mb-3"><span>Canais de Captação</span></div>
             <div className="space-y-2.5">
-              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Instagram / Redes</span><span className="font-bold text-stone-700">{stats?.bi_origin_social || "40%"}</span></div>
-              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Indicação Médica (ORL)</span><span className="font-bold text-stone-700">{stats?.bi_origin_medical || "45%"}</span></div>
-              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Busca Orgânica</span><span className="font-bold text-stone-700">{stats?.bi_origin_organic || "15%"}</span></div>
+              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Instagram / Redes</span><span className="font-bold text-stone-700">{stats?.bi_origin_social || "sem dados"}</span></div>
+              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Indicação Médica (ORL)</span><span className="font-bold text-stone-700">{stats?.bi_origin_medical || "sem dados"}</span></div>
+              <div className="flex justify-between items-center text-xs font-medium"><span className="text-stone-500">Busca Orgânica</span><span className="font-bold text-stone-700">{stats?.bi_origin_organic || "sem dados"}</span></div>
             </div>
           </div>
         </div>
@@ -257,14 +257,14 @@ export default function Dashboard() {
           <div className="flex items-center justify-between bg-stone-50 rounded-xl p-4 mb-3 border border-stone-100">
             <div>
               <div className="text-[10px] uppercase font-bold text-stone-400 tracking-wider">Adoção do Portal</div>
-              <div className="text-xl font-heading font-bold text-stone-800 mt-0.5">{stats?.bi_app_adoption || "68%"}</div>
+              <div className="text-xl font-heading font-bold text-stone-800 mt-0.5">{stats?.bi_app_adoption || "sem dados"}</div>
             </div>
             <TrendingUp size={20} className="text-emerald-500" />
           </div>
           <div className="flex items-center justify-between bg-stone-50 rounded-xl p-4 border border-stone-100">
             <div>
               <div className="text-[10px] uppercase font-bold text-stone-400 tracking-wider">Exercícios Concluídos</div>
-              <div className="text-xl font-heading font-bold text-stone-800 mt-0.5">{stats?.bi_app_exercises || "82%"}</div>
+              <div className="text-xl font-heading font-bold text-stone-800 mt-0.5">{stats?.bi_app_exercises || "sem dados"}</div>
             </div>
             <CheckCheck size={20} className="text-indigo-500" />
           </div>
