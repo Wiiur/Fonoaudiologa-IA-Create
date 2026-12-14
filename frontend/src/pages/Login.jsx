@@ -138,6 +138,12 @@ export default function Login() {
             <Button type="submit" disabled={isLoading || isGoogleLoading} className="w-full h-11 bg-stone-900 hover:bg-black text-white font-bold rounded-xl mt-2 shadow-md transition-transform hover:scale-[1.01]">
               {isLoading ? <Activity className="animate-spin mr-2" size={18} /> : "Entrar como Equipe"}
             </Button>
+
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-xs font-bold text-stone-400 hover:text-[#D46F54] transition-colors">
+                Esqueci minha senha
+              </Link>
+            </div>
           </form>
 
           <div className="mt-8 pt-6 border-t border-stone-100 bg-stone-50 -mx-8 -mb-8 p-8 flex flex-col items-center text-center">

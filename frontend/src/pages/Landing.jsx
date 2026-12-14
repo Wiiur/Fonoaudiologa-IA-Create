@@ -44,7 +44,7 @@ export default function Landing() {
               </Button>
               <a href="#planos">
                 <Button className="bg-[#D46F54] hover:bg-[#B75C46] text-white rounded-xl shadow-sm font-bold">
-                  Assinar Agora
+                  Ver Planos
                 </Button>
               </a>
             </div>
@@ -63,7 +63,7 @@ export default function Landing() {
             <span className="text-[#D46F54]">movida a inteligência clínica.</span>
           </h1>
           <p className="mt-6 text-stone-500 font-medium max-w-xl text-lg leading-relaxed">
-            O VoxIntelligence é o primeiro sistema de gestão de alta performance que escreve prontuários SOAP, audita laudos cientificamente e automatiza todo o seu faturamento.
+            Sistema de gestão para fonoaudiólogos: prontuário SOAP, agenda de sessões recorrentes, análise acústica vocal (Praat), documentos clínicos e financeiro particular com Pix — em beta fechado.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button onClick={handleLogin} size="lg" className="bg-[#D46F54] hover:bg-[#B75C46] text-white rounded-xl px-8 h-14 text-base font-bold shadow-md hover:scale-[1.02] transition-transform">
@@ -76,9 +76,9 @@ export default function Landing() {
             </a>
           </div>
           <div className="mt-10 flex items-center gap-6 text-xs font-bold text-stone-400 uppercase tracking-widest">
-            <span className="flex items-center gap-1.5"><ShieldCheck size={16} className="text-emerald-500"/> LGPD Compliant</span>
-            <span className="flex items-center gap-1.5"><BrainCircuit size={16} className="text-indigo-500"/> Copiloto IA</span>
-            <span className="flex items-center gap-1.5"><FileText size={16} className="text-rose-500"/> Relatórios IRPF</span>
+            <span className="flex items-center gap-1.5"><ShieldCheck size={16} className="text-emerald-500"/> Isolamento por clínica</span>
+            <span className="flex items-center gap-1.5"><BrainCircuit size={16} className="text-indigo-500"/> Copiloto IA documental</span>
+            <span className="flex items-center gap-1.5"><FileText size={16} className="text-rose-500"/> Recibos e documentos</span>
           </div>
         </div>
 
@@ -120,11 +120,11 @@ export default function Landing() {
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: Calendar, t: "Gestão de Agenda", d: "Agendamentos, lembretes via WhatsApp gerados por IA e controle de retornos de forma automatizada." },
-              { icon: BrainCircuit, t: "Copiloto IA Clínico", d: "Auditoria científica de laudos e extração de histórico clínico cruzando dezenas de evoluções." },
-              { icon: FileText, t: "Faturamento & IRPF", d: "Emissão de recibos com validade fiscal, extratos DMED, cobranças PIX e fluxo de caixa automáticos." },
-              { icon: Activity, t: "Laboratório Vocal", d: "Análise acústica integrada (Praat, Jitter, Shimmer, F0) e desafios vocais guiados por biofeedback." },
-              { icon: ShieldCheck, t: "Prontuário LGPD", d: "Evoluções SOAP salvas em contêineres criptografados, com separação estrita de acessos para a equipe." },
+              { icon: Calendar, t: "Gestão de Agenda", d: "Sessões recorrentes, salas, bloqueios e controle de retornos. Lembretes automáticos por WhatsApp e vídeo de teleatendimento integrado: em breve — hoje a agenda apenas marca a sessão como online." },
+              { icon: BrainCircuit, t: "Copiloto IA Documental", d: "Rascunhos de relatórios e mensagens a partir do prontuário, sempre revisados e assinados pelo profissional. Não diagnostica nem substitui a avaliação clínica." },
+              { icon: FileText, t: "Financeiro Particular", d: "Pacotes de sessões, cobranças Pix, fluxo de caixa e recibos em PDF para o IRPF do paciente. NFS-e, TISS e DMED automáticos: em breve — hoje não há emissão nem envio fiscal automático." },
+              { icon: Activity, t: "Laboratório Vocal", d: "Análise acústica integrada (Praat: F0, jitter, shimmer, HNR) e desafios vocais guiados, como apoio à avaliação do profissional — sem diagnóstico automático." },
+              { icon: ShieldCheck, t: "Prontuário e Documentos", d: "Evoluções SOAP com isolamento por clínica, auditoria de acessos, exportação em JSON e documentos CFFa (declaração, atestado, relatório, parecer, laudo) para assinatura do profissional. Assinatura eletrônica integrada: em breve." },
               { icon: Lock, t: "Controle de Equipe", d: "Cadastre secretárias com acessos limitados e integre profissionais associados em um único ambiente." },
             ].map((f, i) => (
               <div key={i} className="bg-stone-50 border border-stone-200 rounded-2xl p-8 hover:-translate-y-1 hover:border-[#D46F54]/50 hover:bg-white transition-all duration-300 shadow-sm hover:shadow-md group">
@@ -144,9 +144,9 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-6 md:px-10">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
             {[
-              { n: "01", t: "Cadastro da Clínica", d: "Após a assinatura, você configura sua identidade visual, logotipo e vincula sua secretária com acessos restritos." },
-              { n: "02", t: "Prontuários Inteligentes", d: "Durante o atendimento, a IA estrutura seu raciocínio, sugere referenciais teóricos e compila tudo em PDFs elegantes." },
-              { n: "03", t: "Faturamento Automático", d: "Ao receber pagamentos via PIX, o sistema atualiza o caixa automaticamente, emite Recibos IRPF e calcula o LTV." },
+              { n: "01", t: "Cadastro da Clínica", d: "Com o acesso do beta liberado, você configura sua identidade visual, logotipo e vincula sua secretária com acessos restritos." },
+              { n: "02", t: "Prontuário e Documentos", d: "Você registra a evolução SOAP de cada sessão; o copiloto ajuda a rascunhar relatórios e documentos, que você revisa e assina." },
+              { n: "03", t: "Financeiro Particular", d: "Pagamentos via Pix atualizam o caixa e o saldo de pacotes; recibos para IRPF são gerados em PDF para sua conferência antes do envio ao paciente." },
             ].map((s, i) => (
               <div key={s.n} className="relative">
                 {i !== 2 && <div className="hidden lg:block absolute top-8 left-16 right-0 h-px bg-stone-300 w-full" />}
@@ -184,9 +184,9 @@ export default function Landing() {
               {[
                 "Prontuários e Pacientes Ilimitados",
                 "Laboratório Acústico Praat & Desafios Guiados",
-                "Copiloto IA Científico Integrado",
-                "Psicobank PIX, Recibos IRPF e Relatórios",
-                "Acesso para Secretária (LGPD) & App do Paciente"
+                "Copiloto IA documental (rascunhos revisados por você)",
+                "Pix, pacotes de sessões, recibos IRPF em PDF e relatórios",
+                "Acesso para secretária e portal do paciente"
               ].map((feature, i) => (
                 <div key={i} className="flex items-center gap-3 text-sm font-medium text-stone-300">
                   <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
@@ -219,7 +219,7 @@ export default function Landing() {
             >
               Já sou convidado(a) do Beta → Acessar minha conta
             </Button>
-            <p className="text-[10px] text-stone-500 font-bold uppercase tracking-widest mt-4">Cancele quando quiser</p>
+            <p className="text-[10px] text-stone-500 font-bold uppercase tracking-widest mt-4">Valor previsto para o lançamento · beta fechado sem cobrança</p>
           </div>
         </div>
       </section>
@@ -231,7 +231,7 @@ export default function Landing() {
         </div>
         <div className="font-bold text-sm text-stone-400 mb-2">VoxIntelligence System</div>
         <p className="text-xs font-medium max-w-sm mx-auto mb-8">
-          A plataforma SaaS definitiva para Fonoaudiólogos de excelência. Alta performance, inteligência artificial e conformidade legal.
+          Sistema de gestão para fonoaudiólogos em beta fechado: agenda de sessões, prontuário, análise vocal, documentos clínicos e financeiro particular.
         </p>
         <div className="text-[10px] uppercase tracking-widest font-bold border-t border-stone-800 pt-8 mx-12">
           © {new Date().getFullYear()} Todos os direitos reservados.

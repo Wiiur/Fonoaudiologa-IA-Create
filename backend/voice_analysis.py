@@ -506,7 +506,7 @@ def build_clinical_prompt(patient: Dict, metrics: Dict, notes: str = "") -> str:
     lines = [
         f"# CONTEXTO CLÍNICO DO PACIENTE",
         f"- Paciente: {patient.get('name', '—')} ({patient.get('age', '—')} anos)",
-        f"- Sexo Biológico: {patient.get('gender', '—')}",
+        f"- Sexo Biológico: {patient.get('biological_sex') or patient.get('gender') or '—'}",
         f"- Diagnóstico Prévio/Queixa: {patient.get('chief_complaint', '—')}",
         f"- Observações do Clínico: {notes or '—'}",
         "",

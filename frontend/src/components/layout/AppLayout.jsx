@@ -25,6 +25,7 @@ export default function AppLayout() {
     { to: "/voice-challenges", icon: Award, label: "Desafios Vocais", show: isMaster || p.clinical },
     { to: "/copilot", icon: Bot, label: "Copiloto Científico", show: isMaster || p.clinical },
     { to: "/packages", icon: Package, label: "Gestão & Faturamento", show: isMaster || p.financial },
+    { to: "/documents", icon: FileSignature, label: "Documentos & Exportação", show: isMaster },
     { to: "/settings", icon: Settings, label: "Configurações", show: isMaster },
   ].filter(item => item.show);
 

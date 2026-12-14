@@ -145,6 +145,67 @@ def require_roles(user: "User", *roles: str) -> None:
     if user.role not in roles:
         raise HTTPException(status_code=403, detail="Permissão insuficiente para esta ação.")
 
+# ==========================================
+# PERMISSÕES POR PAPEL (P0.9 — aplicadas na API, não só no frontend)
+# ==========================================
+# Modelo (espelha as flags da UI em Settings/App.js):
+#   doctor ......... acesso total à própria clínica.
+#   secretary ...... só as flags concedidas em `permissions`
+#                    (agenda / clinical / financial). Flag ausente ou
+#                    falsa = sem acesso (default-deny): em especial,
+#                    secretária NÃO acessa prontuário (clinical) por padrão.
+#                    `isOwner=True` (equipe proprietária) equivale ao titular,
+#                    como já fazia o frontend (`isMaster`).
+#   patient ........ nenhum endpoint da clínica; só /portal/* (dados do
+#                    próprio vínculo) e /patients/link (convite).
+#   unassigned ..... só onboarding (/auth/me, /auth/role, /auth/profile).
+# O isolamento entre clínicas (tenant_filter) continua valendo por cima
+# destas checagens: permissão nunca cruza tenant.
+PERMISSION_FLAGS = ("agenda", "clinical", "financial")
+
+_FLAG_LABELS = {
+    "agenda": "agenda/pacientes",
+    "clinical": "prontuário/clínico",
+    "financial": "financeiro",
+}
+
+def has_permission(user: "User", flag: str) -> bool:
+    if flag not in PERMISSION_FLAGS:
+        raise ValueError(f"Flag de permissão desconhecida: {flag!r}")
+    if user.role == "doctor" or getattr(user, "isOwner", False):
+        return True
+    if user.role == "secretary":
+        return bool((user.permissions or {}).get(flag))
+    return False
+
+def require_permission(user: "User", flag: str) -> None:
+    """403 se o usuário não tiver a flag (secretária sem a flag, paciente...)."""
+    if not has_permission(user, flag):
+        raise HTTPException(
+            status_code=403,
+            detail=(f"Permissão insuficiente: este recurso exige acesso de "
+                    f"{_FLAG_LABELS[flag]}. Peça ao titular da clínica para "
+                    f"liberar a permissão '{flag}' em Configurações > Equipe."),
+        )
+
+def require_any_permission(user: "User", *flags: str) -> None:
+    if not any(has_permission(user, f) for f in flags):
+        labels = " ou ".join(_FLAG_LABELS[f] for f in flags)
+        raise HTTPException(
+            status_code=403,
+            detail=f"Permissão insuficiente: este recurso exige acesso de {labels}.",
+        )
+
+def require_doctor(user: "User") -> None:
+    """Recursos exclusivos do titular (cofre bancário, saque, equipe,
+    configurações, nota privada, auditoria, exclusão de paciente...),
+    mesmo para secretária com todas as flags."""
+    if user.role != "doctor" and not getattr(user, "isOwner", False):
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso restrito ao titular da clínica.",
+        )
+
 def _session_expired(session: dict) -> bool:
     exp = session.get("expires_at")
     if not exp:

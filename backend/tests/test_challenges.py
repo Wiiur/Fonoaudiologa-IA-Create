@@ -27,6 +27,12 @@ if not BASE_URL:
             BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
             break
 
+# Integration tests against a running backend: skip (not fail) when
+# no backend URL is configured, so the unit suite stays green.
+pytestmark = pytest.mark.skipif(
+    not BASE_URL,
+    reason="requires a running backend (set REACT_APP_BACKEND_URL)")
+
 DOCTOR_TOKEN = "test_session_doctor_001"
 OTHER_TOKEN = "test_session_other_002"
 DOCTOR_USER_ID = "user_test_doctor_001"

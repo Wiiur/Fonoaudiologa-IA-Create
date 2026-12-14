@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ConsentsSection } from "@/components/ClinicalSections";
 
 /* "A voz como linha": a onda semanal é identidade, progresso e feedback.
    Paleta: tinta #173F35, pinho #0E6B5C, coral #C7512F (ação), ocre #E9A13B. */
@@ -124,6 +125,7 @@ export default function PatientPortal() {
     { id: "home", icon: Calendar, label: "Hoje" },
     { id: "activities", icon: Mic, label: "Treinos" },
     { id: "diary", icon: BookHeart, label: "Diário" },
+    { id: "consents", icon: ShieldCheck, label: "Termos" },
     { id: "profile", icon: User, label: "Perfil" },
   ];
 
@@ -265,6 +267,13 @@ export default function PatientPortal() {
                     onClick={() => { setDiaryAnswers({}); setDiaryStep(0); setSelectedDiary(d); }}>
                     Responder ({d.questions?.length || 1} perguntas)</button>
                 </div>))}
+          </main>
+        )}
+
+        {activeTab === "consents" && patient?.patient_id && (
+          <main className="pt-4">
+            <h2 className="font-heading text-[26px] font-bold mb-4">Consentimentos</h2>
+            <ConsentsSection patientId={patient.patient_id} portal />
           </main>
         )}
 

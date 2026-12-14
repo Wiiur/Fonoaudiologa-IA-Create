@@ -4,6 +4,41 @@ Todas as mudanças relevantes do VoxIntelligence. A versão atual vive no
 arquivo `VERSION` (fonte única; sincronia verificada por
 `scripts/check_version_sync.py`).
 
+## 0.10.0-beta — Ficha sem duplicatas + P0 quick wins (2026-12-14)
+
+### Corrigido (ficha do paciente)
+- Fonte única de verdade: idade derivada de `birth_date` (não mais gravada),
+  `has_responsible` derivado do objeto `responsible`, nota privada canônica
+  criptografada (`patients.notes` em texto puro não é mais gravado nem
+  retornado em lista/ficha; legado legível só pelo endpoint da nota privada),
+  aliases legados (`diagnosis`/`gender`/`cpf`) dobrados nos campos canônicos,
+  sem defaults fabricados de sexo/gênero, cada dado exibido uma vez na ficha.
+
+### Adicionado
+- **Permissões por papel no backend** (P0.9): flags agenda/clínico/financeiro
+  da secretária aplicadas na API, paciente só no portal, campos clínicos
+  redigidos sem flag clínica.
+- **Conflitos e duplicados** (P0.10): 409 em dupla marcação (profissional/sala,
+  inclusive recorrência tudo-ou-nada) e paciente duplicado por CPF/e-mail com
+  confirmação explícita; edição de atividade/pacote/despesa/equipe.
+- **Consentimentos** (P0.2): TCLE tele, LGPD, gravação, compartilhamento e
+  responsável por menor — textos MINUTA versionados com hash, aceite com
+  data/IP/UA, revogável. Revisar com advogado/DPO antes do uso real.
+- **Plano terapêutico mensurável** (P0.6) com metas, linha de base, critério,
+  prazo, critério de alta e reavaliação com alerta de atraso.
+- **Anamnese por área** (P0.7): voz, linguagem, MO, disfagia, fluência e
+  audiologia — perguntas originais, sem itens de protocolos licenciados.
+- **Documentos CFFa 645** (P0.8): declaração, atestado, relatório, parecer e
+  laudo a partir do prontuário; CID/CIF só com preenchimento + consentimento;
+  assinatura é placeholder explícito (sem assinatura eletrônica ainda).
+- **Recuperação de senha** (P0.5 parcial): token com hash, expiração e uso
+  único; sem SMTP configurado o sistema avisa honestamente que não enviou.
+- **Exportação** (P0.12): JSON por paciente/clínica, escopado e auditado;
+  política de retenção de 20 anos documentada.
+- Landing sem promessas falsas (P0.15) e `docs/INTEGRATIONS-TODO.md` com os
+  passos de conta/credencial para WhatsApp, vídeo, NFS-e, assinatura e
+  cobrança do SaaS — nada fingido.
+
 ## 0.9.0-beta — Beta Fechado (2026-12-14)
 
 Hardening de lançamento: o produto sai da plataforma onde foi prototipado e

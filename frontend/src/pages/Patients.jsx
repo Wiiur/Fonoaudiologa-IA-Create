@@ -18,12 +18,11 @@ const calculateAge = (birthDate) => {
 };
 
 const initialForm = {
-  photo_url: '',
   name: '',
   birth_date: '',
   rg_cpf: '',
-  biological_sex: 'feminino',
-  gender_identity: 'Cisgênero',
+  biological_sex: '',
+  gender_identity: '',
   email: '',
   phone: '',
   address: '',
@@ -32,8 +31,7 @@ const initialForm = {
   profession_vocal_demand: '',
   chief_complaint: '',
   otorrhoea_diagnosis: '',
-  interests: '',
-  notes: ''
+  interests: ''
 };
 
 export default function Patients() {
@@ -85,9 +83,11 @@ export default function Patients() {
   const handleCreatePatient = (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return toast.error('O Nome Completo é obrigatório.');
+    const { has_responsible, ...fields } = formData;
     createPatientMutation.mutate({
-      ...formData,
-      age: calculateAge(formData.birth_date),
+      ...fields,
+      responsible: has_responsible && formData.responsible.name.trim()
+        ? formData.responsible : null,
       photo_url: photoPreview || ''
     });
   };
@@ -110,7 +110,7 @@ export default function Patients() {
 
       const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
 
-      const age = calculateAge(p.birth_date) ?? p.age ?? calculateAge(p.birth_date);
+      const age = calculateAge(p.birth_date) ?? p.age ?? null;
       let matchesAgeGroup = true;
       if (ageGroupFilter === 'child') matchesAgeGroup = age !== null && age <= 12;
       else if (ageGroupFilter === 'teen') matchesAgeGroup = age !== null && age >= 13 && age <= 17;
@@ -192,7 +192,7 @@ export default function Patients() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {filteredPatients.map(patient => {
-            const age = patient.age ?? calculateAge(patient.birth_date);
+            const age = calculateAge(patient.birth_date) ?? patient.age ?? null;
             const isActive = patient.status === 'active';
             const cleanPhone = patient.phone?.replace(/\D/g, '');
             const waLink = cleanPhone ? `https://wa.me/55${cleanPhone}` : null;
@@ -247,7 +247,7 @@ export default function Patients() {
                     {patient.name}
                   </h3>
                   <p className="text-xs text-stone-500 mt-0.5 font-medium flex items-center gap-1 capitalize">
-                    <User size={12} /> {age !== null ? `${age} anos` : 'Idade não inf.'} • {patient.biological_sex || 'Feminino'}
+                    <User size={12} /> {age !== null && age !== undefined ? `${age} anos` : 'Idade não inf.'}{patient.biological_sex ? ` • ${patient.biological_sex}` : ''}
                   </p>
 
                   <div className="mt-4 pt-3 border-t border-stone-100">
@@ -363,6 +363,7 @@ export default function Patients() {
                       onChange={e => setFormData({ ...formData, biological_sex: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-sm outline-none focus:border-[#D46F54]"
                     >
+                      <option value="">Não informado</option>
                       <option value="feminino">Feminino</option>
                       <option value="masculino">Masculino</option>
                     </select>
@@ -374,6 +375,7 @@ export default function Patients() {
                       onChange={e => setFormData({ ...formData, gender_identity: e.target.value })}
                       className="w-full bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-sm outline-none focus:border-[#D46F54]"
                     >
+                      <option value="">Não informado</option>
                       <option value="Cisgênero">Cisgênero</option>
                       <option value="Transgênero">Transgênero</option>
                       <option value="Não-Binário">Não-Binário</option>

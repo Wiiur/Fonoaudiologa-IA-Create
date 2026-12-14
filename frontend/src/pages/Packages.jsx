@@ -549,7 +549,7 @@ export default function FinancialCenter() {
                         <div><Label className="text-xs font-bold text-stone-600 mb-1 block">Descrição do Serviço</Label><Input value={nfseForm.service} onChange={(e) => setNfseForm({...nfseForm, service: e.target.value})} className="bg-white h-11"/></div>
                         <div><Label className="text-xs font-bold text-stone-600 mb-1 block">Valor da Nota (R$)</Label><Input type="number" step="0.01" value={nfseForm.amount} onChange={(e) => setNfseForm({...nfseForm, amount: e.target.value})} className="bg-white h-11"/></div>
                         <Button onClick={() => emitNFSe.mutate()} disabled={emitNFSe.isPending || !nfseForm.amount || !nfseForm.cpf} className="w-full bg-[#D46F54] hover:bg-[#B75C46] text-white font-bold h-11 rounded-xl shadow-md mt-2">
-                          Emitir NFSe Oficial
+                          Salvar rascunho NFS-e (emissão em breve)
                         </Button>
                       </div>
                     </DialogContent>

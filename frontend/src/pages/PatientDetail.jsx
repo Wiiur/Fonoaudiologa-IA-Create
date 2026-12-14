@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import PixBillingModal from '../components/PixBillingModal';
+import { ConsentsSection, TherapeuticPlanSection, AnamneseSection } from '../components/ClinicalSections';
 
 // Importação de Ícones (Adicionado Wallet para o Financeiro)
 import { 
@@ -252,20 +253,6 @@ export default function PatientDetail() {
       setProtocolsState(dbProtocols);
     }
   }, [dbProtocols]);
-
-  // Carrega a nota privada do banco quando o paciente abre
-  useEffect(() => {
-    if (p?.notes) setPrivateNote(p.notes);
-  }, [p]);
-
-  const savePrivateNoteMutation = useMutation({
-    mutationFn: async (notes) => await api.patch(`/patients/${id}`, { notes }),
-    onSuccess: () => {
-      toast.success("Nota privada criptografada e salva no banco de dados!");
-      queryClient.invalidateQueries({ queryKey: ["patient", id] });
-    },
-    onError: () => toast.error("Erro ao salvar nota privada.")
-  });
 
   // Atualiza o formulário de IRPF com os dados financeiros do LTV
   useEffect(() => {
@@ -851,7 +838,7 @@ export default function PatientDetail() {
   };
 
   if (!p) return <div className="flex items-center justify-center h-screen text-stone-500 animate-pulse font-medium">Carregando prontuário...</div>;
-  const displayAge = calculateAge(p.birth_date) ?? p.age ?? calculateAge(p.birth_date);
+  const displayAge = calculateAge(p.birth_date) ?? p.age ?? null;
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in">
@@ -871,7 +858,7 @@ export default function PatientDetail() {
               {p.name?.[0]?.toUpperCase()}
             </div>
           )}
-          <span className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white ${p.status !== 'inactive' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+          <span className={`absolute bottom-1 right-1 w-4 h-4 rounded-full border-2 border-white ${p.status === 'active' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
         </div>
 
         <div className="flex-1 text-center md:text-left space-y-2 w-full">
@@ -933,6 +920,7 @@ export default function PatientDetail() {
           { id: "overview", label: "Visão Geral", icon: FileText },
           { id: "voicelab", label: "Análise Vocal (Lab)", icon: AudioLines },
           { id: "soap", label: "Evoluções (SOAP)", icon: FileClock },
+          { id: "clinical", label: "Plano, Anamnese e Consentimentos", icon: ClipboardList },
           { id: "activities", label: "Atividades/Desafios", icon: Award },
           { id: "financial", label: "Financeiro & Pacotes", icon: Wallet },
           { id: "exams", label: "Exames/Anexos", icon: Paperclip },
@@ -951,6 +939,14 @@ export default function PatientDetail() {
         {/* ========================================== */}
         {/* NOVA ABA: FINANCEIRO                       */}
         {/* ========================================== */}
+        {activeTab === "clinical" && (
+          <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
+            <TherapeuticPlanSection patientId={id} />
+            <AnamneseSection patientId={id} />
+            <ConsentsSection patientId={id} />
+          </div>
+        )}
+
         {activeTab === "financial" && (
           <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4">
             
@@ -1158,15 +1154,26 @@ export default function PatientDetail() {
                 <div className="space-y-3 text-sm text-stone-700">
                   <p><span className="font-bold">E-mail:</span> {p.email || "Não informado"}</p>
                   <p><span className="font-bold">Endereço:</span> {p.address || "Não informado"}</p>
-                  <p><span className="font-bold">Responsável:</span> {p.has_responsible ? `${p.responsible?.name} (${p.responsible?.relationship})` : "N/A"}</p>
+                  <p><span className="font-bold">Responsável:</span> {p.responsible?.name
+                    ? `${p.responsible.name}${p.responsible.relationship ? ` (${p.responsible.relationship})` : ""}${p.responsible.cpf ? ` — CPF ${p.responsible.cpf}` : ""}`
+                    : "Não informado"}</p>
                 </div>
               </div>
-              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm flex flex-col">
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm">
+                <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Dados Pessoais</h3>
+                <div className="space-y-3 text-sm text-stone-700">
+                  <p><span className="font-bold">Nascimento:</span> {p.birth_date ? p.birth_date.split("-").reverse().join("/") : "Não informado"}</p>
+                  <p><span className="font-bold">RG/CPF:</span> {p.rg_cpf || "Não informado"}</p>
+                  <p><span className="font-bold">Sexo biológico:</span> {p.biological_sex || "Não informado"}</p>
+                  <p><span className="font-bold">Identidade de gênero:</span> {p.gender_identity || "Não informado"}</p>
+                </div>
+              </div>
+              <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm flex flex-col md:col-span-2">
                 <h3 className="text-xs uppercase tracking-widest text-stone-500 font-bold mb-4">Queixa e Contexto</h3>
-                <p className="text-sm text-stone-700 italic">"{p.chief_complaint}"</p>
+                <p className="text-sm text-stone-700 italic">"{p.chief_complaint || "Nenhuma queixa registrada."}"</p>
                 <div className="mt-4 pt-4 border-t border-stone-100 space-y-2 text-sm text-stone-700">
-                  <p><span className="font-bold">Profissão:</span> {p.profession_vocal_demand}</p>
-                  <p><span className="font-bold">Interesses:</span> {p.interests}</p>
+                  <p><span className="font-bold">Profissão / demanda vocal:</span> {p.profession_vocal_demand || "Não informado"}</p>
+                  <p><span className="font-bold">Interesses:</span> {p.interests || "Não informado"}</p>
                 </div>
               </div>
             </div>

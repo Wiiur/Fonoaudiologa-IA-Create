@@ -23,6 +23,8 @@ import SettingsPage from "@/pages/Settings";
 import TeamSetup from "@/pages/TeamSetup";
 import Login from "@/pages/Login";
 import ProtocolForm from "@/pages/ProtocolForm";
+import Documents from "@/pages/Documents";
+import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 
 // ==============================================================
 // 1. O NOVO SISTEMA DE PROTEÇÃO COM INTELIGÊNCIA DE PERMISSÕES 
@@ -84,6 +86,8 @@ const AppRouter = () => {
       <Route path="/portal/join" element={<PortalJoin />} />
       <Route path="/setup-colaborador" element={<TeamSetup />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/forms/protocolo/:token" element={<ProtocolForm />} />
 
       {/* ========================================== */}
@@ -110,6 +114,7 @@ const AppRouter = () => {
 
         {/* PERMISSÃO: MASTER (Apenas o Dono acessa as configurações) */}
         <Route path="/settings" element={<Protected permissionRequired="master"><SettingsPage /></Protected>} />
+        <Route path="/documents" element={<Protected permissionRequired="master"><Documents /></Protected>} />
       </Route>
 
       {/* ========================================== */}

@@ -17,8 +17,13 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from core import (
     db, User, get_current_user, log_audit_access, verify_patient_ownership,
     ASAAS_API_URL, ASAAS_API_KEY, tenant_id, tenant_filter, stamp_tenant,
-    encrypt_secret, decrypt_secret, IS_DEV
+    encrypt_secret, decrypt_secret, IS_DEV,
+    require_permission, require_doctor,
 )
+# Permissões (P0.9): faturamento/cobranças/despesas/relatórios financeiros
+# exigem a flag `financial` (titular sempre pode). Cofre bancário (escrita),
+# cartão da assinatura e saque são exclusivos do titular (require_doctor),
+# mesmo para secretária com a flag financeira.
 import os, hmac as _hmac
 from pydantic import Field as _Field
 
@@ -101,8 +106,7 @@ class IRPFRequest(BaseModel):
 # ==========================================
 @finance_router.get("/finance/vault")
 async def get_financial_vault(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
 
     vault = await db.financial_vault.find_one(tenant_filter(user), {"_id": 0})
     if not vault:
@@ -140,8 +144,7 @@ async def get_financial_vault(user: User = Depends(get_current_user)):
 
 @finance_router.post("/finance/vault")
 async def update_financial_vault(payload: BankSetupRequest, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_doctor(user)
 
     vault = await db.financial_vault.find_one(tenant_filter(user))
     asaas_wallet_id = vault.get("asaas_wallet_id") if vault else None
@@ -222,8 +225,7 @@ async def update_financial_vault(payload: BankSetupRequest, user: User = Depends
 
 @finance_router.post("/finance/card")
 async def save_doctor_credit_card(payload: DoctorCardRequest, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_doctor(user)
 
     clean_num = re.sub(r"\D", "", payload.number or "")
     if len(clean_num) < 13:
@@ -253,8 +255,7 @@ async def save_doctor_credit_card(payload: DoctorCardRequest, user: User = Depen
 
 @finance_router.delete("/finance/card")
 async def delete_doctor_credit_card(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_doctor(user)
 
     await db.financial_vault.update_one(
         tenant_filter(user),
@@ -268,8 +269,7 @@ async def delete_doctor_credit_card(user: User = Depends(get_current_user)):
 # 3. COBRANÇA PIX REAL (ASAAS) E WEBHOOK
 # ==========================================
 async def _process_asaas_pix_charge(payload: PixChargeRequest, user: User):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
     if not ASAAS_API_KEY:
         raise HTTPException(status_code=500, detail="Chave ASAAS_API_KEY não configurada no servidor.")
 
@@ -414,8 +414,7 @@ async def asaas_webhook(request: Request):
 @finance_router.post("/finance/pix/sync")
 async def sync_asaas_payments(user: User = Depends(get_current_user)):
     """Sincroniza pagamentos pendentes direto com o Asaas"""
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     if not ASAAS_API_KEY:
         raise HTTPException(status_code=400, detail="Chave do Asaas não configurada.")
 
@@ -457,8 +456,7 @@ async def sync_asaas_payments(user: User = Depends(get_current_user)):
 # ==========================================
 @finance_router.put("/packages/{package_id}/pay")
 async def mark_package_as_paid_manually(package_id: str, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
 
     pkg = await db.packages.find_one(tenant_filter(user, {"package_id": package_id}))
     if not pkg:
@@ -480,8 +478,7 @@ async def mark_package_as_paid_manually(package_id: str, user: User = Depends(ge
 
 @finance_router.post("/packages")
 async def create_package(payload: PackageCreate, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     if payload.patient_id:
         await verify_patient_ownership(payload.patient_id, user)
     pkg_id = f"pkg_{uuid.uuid4().hex[:12]}"
@@ -506,8 +503,7 @@ async def create_package(payload: PackageCreate, user: User = Depends(get_curren
 
 @finance_router.get("/packages")
 async def list_packages(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     pkgs = await db.packages.find(tenant_filter(user)).sort("created_at", -1).to_list(200)
     for p in pkgs:
         p["_id"] = str(p["_id"])
@@ -519,10 +515,58 @@ async def list_packages(user: User = Depends(get_current_user)):
             p["status"] = "paid"
     return pkgs
 
+@finance_router.patch("/packages/{package_id}")
+async def update_package(package_id: str, payload: dict, user: User = Depends(get_current_user)):
+    """Edita pacote/cobrança (allowlist). 404 se inexistente/outra clínica."""
+    require_permission(user, "financial")
+    existing = await db.packages.find_one(
+        tenant_filter(user, {"package_id": package_id}), {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Pacote não encontrado.")
+    allowed = {"name", "title", "sessions", "amount", "patient_id",
+               "payment_type", "auto_reminders", "status"}
+    updates = {k: v for k, v in payload.items() if k in allowed}
+    if "amount" in updates:
+        try:
+            updates["amount"] = float(updates["amount"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Valor (amount) inválido.")
+        if updates["amount"] <= 0:
+            raise HTTPException(status_code=400, detail="Valor (amount) deve ser maior que zero.")
+    if "sessions" in updates and (not isinstance(updates["sessions"], int) or updates["sessions"] < 1):
+        raise HTTPException(status_code=400, detail="Sessões (sessions) deve ser um inteiro >= 1.")
+    if "status" in updates and updates["status"] not in ("pending", "paid", "cancelled"):
+        raise HTTPException(status_code=400, detail="Status inválido: use pending, paid ou cancelled.")
+    if updates.get("patient_id") and updates["patient_id"] != existing.get("patient_id"):
+        await verify_patient_ownership(updates["patient_id"], user)
+    if "name" in updates and "title" not in updates:
+        updates["title"] = updates["name"]
+    if updates:
+        await db.packages.update_one(
+            tenant_filter(user, {"package_id": package_id}), {"$set": updates})
+    updated = await db.packages.find_one(
+        tenant_filter(user, {"package_id": package_id}), {"_id": 0})
+    return updated
+
+@finance_router.delete("/packages/{package_id}")
+async def delete_package(package_id: str, user: User = Depends(get_current_user)):
+    """Exclui pacote não pago. Pago -> 409 (histórico financeiro não se apaga;
+    cancele/estorne pelo fluxo financeiro)."""
+    require_permission(user, "financial")
+    existing = await db.packages.find_one(
+        tenant_filter(user, {"package_id": package_id}), {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Pacote não encontrado.")
+    if str(existing.get("status", "")).lower() in ("paid", "pago", "concluido"):
+        raise HTTPException(
+            status_code=409,
+            detail="Pacote já pago não pode ser excluído (histórico financeiro).")
+    await db.packages.delete_one(tenant_filter(user, {"package_id": package_id}))
+    return {"ok": True}
+
 @finance_router.post("/packages/checkout")
 async def package_checkout(payload: dict, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso negado")
+    require_permission(user, "financial")
     package_id = payload.get("package_id")
     pkg = await db.packages.find_one(tenant_filter(user, {"package_id": package_id}))
     if not pkg:
@@ -536,8 +580,7 @@ async def package_checkout(payload: dict, user: User = Depends(get_current_user)
 
 @finance_router.get("/packages/checkout/status/{package_id}")
 async def package_checkout_status(package_id: str, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     pkg = await db.packages.find_one(tenant_filter(user, {"package_id": package_id}))
     if not pkg:
         raise HTTPException(status_code=404, detail="Pacote não encontrado")
@@ -547,6 +590,7 @@ async def package_checkout_status(package_id: str, user: User = Depends(get_curr
 
 @finance_router.post("/patients/{patient_id}/financial/add")
 async def add_financial_record(patient_id: str, payload: dict, user: User = Depends(get_current_user)):
+    require_permission(user, "financial")
     await verify_patient_ownership(patient_id, user)
 
     raw_amount = str(payload.get("amount", "0")).replace("R$", "").strip()
@@ -582,6 +626,7 @@ async def add_financial_record(patient_id: str, payload: dict, user: User = Depe
 
 @finance_router.get("/patients/{patient_id}/financial")
 async def get_patient_financial(patient_id: str, user: User = Depends(get_current_user)):
+    require_permission(user, "financial")
     await verify_patient_ownership(patient_id, user)
     possiveis_ids = [patient_id, str(patient_id)]
     try:
@@ -622,16 +667,57 @@ async def get_patient_financial(patient_id: str, user: User = Depends(get_curren
 # ==========================================
 @finance_router.post("/finance/expenses")
 async def create_expense(payload: ExpenseCreate, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     doc = payload.model_dump()
     doc["expense_id"] = f"exp_{uuid.uuid4().hex[:12]}"
-    doc["owner_user_id"] = user.user_id
+    stamp_tenant(doc, user)
     doc["status"] = "pending"
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     await db.expenses.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+@finance_router.get("/finance/expenses")
+async def list_expenses(user: User = Depends(get_current_user)):
+    require_permission(user, "financial")
+    expenses = await db.expenses.find(tenant_filter(user)).sort("created_at", -1).to_list(500)
+    for e in expenses:
+        e["_id"] = str(e["_id"])
+    return expenses
+
+@finance_router.patch("/finance/expenses/{expense_id}")
+async def update_expense(expense_id: str, payload: dict, user: User = Depends(get_current_user)):
+    """Edita despesa (allowlist). 404 se inexistente/outra clínica."""
+    require_permission(user, "financial")
+    existing = await db.expenses.find_one(
+        tenant_filter(user, {"expense_id": expense_id}), {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Despesa não encontrada.")
+    allowed = {"description", "amount", "due_date", "status"}
+    updates = {k: v for k, v in payload.items() if k in allowed}
+    if "amount" in updates:
+        try:
+            updates["amount"] = float(updates["amount"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Valor (amount) inválido.")
+        if updates["amount"] <= 0:
+            raise HTTPException(status_code=400, detail="Valor (amount) deve ser maior que zero.")
+    if "status" in updates and updates["status"] not in ("pending", "paid", "cancelled"):
+        raise HTTPException(status_code=400, detail="Status inválido: use pending, paid ou cancelled.")
+    if updates:
+        await db.expenses.update_one(
+            tenant_filter(user, {"expense_id": expense_id}), {"$set": updates})
+    return await db.expenses.find_one(
+        tenant_filter(user, {"expense_id": expense_id}), {"_id": 0})
+
+@finance_router.delete("/finance/expenses/{expense_id}")
+async def delete_expense(expense_id: str, user: User = Depends(get_current_user)):
+    require_permission(user, "financial")
+    result = await db.expenses.delete_one(
+        tenant_filter(user, {"expense_id": expense_id}))
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Despesa não encontrada.")
+    return {"ok": True}
 
 def _is_pix_gateway_paid(pkg: dict) -> bool:
     """Identifica se o pacote foi pago via Pix Asaas (sujeito à taxa de R$ 1,99)"""
@@ -643,8 +729,7 @@ def _is_pix_gateway_paid(pkg: dict) -> bool:
 
 @finance_router.get("/finance/balance")
 async def get_financial_balance(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
 
     all_pkgs = await db.packages.find(tenant_filter(user)).to_list(None)
     paid_pkgs = [p for p in all_pkgs if str(p.get("status", "")).lower() in ["paid", "pago", "concluido"]]
@@ -678,8 +763,7 @@ async def get_financial_balance(user: User = Depends(get_current_user)):
 
 @finance_router.get("/finance/dashboard")
 async def get_finance_dashboard(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
 
     all_pkgs = await db.packages.find(tenant_filter(user)).to_list(None)
     paid_pkgs = [p for p in all_pkgs if str(p.get("status", "")).lower() in ["paid", "pago", "concluido"]]
@@ -738,8 +822,7 @@ async def get_finance_dashboard(user: User = Depends(get_current_user)):
 
 @finance_router.get("/finance/bank/statement")
 async def get_bank_statement(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     bal = await get_financial_balance(user)
     saques = await db.withdrawals.find(tenant_filter(user)).sort("created_at", -1).to_list(None)
     for s in saques:
@@ -750,8 +833,7 @@ async def get_bank_statement(user: User = Depends(get_current_user)):
     }
 
 async def _execute_withdrawal(payload: WithdrawRequest, user: User):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_doctor(user)
     if payload.amount <= 0:
         raise HTTPException(status_code=400, detail="Valor inválido para saque.")
 
@@ -826,8 +908,7 @@ async def request_withdrawal_legacy(payload: WithdrawRequest, user: User = Depen
 # ==========================================
 @finance_router.get("/finance/covenants")
 async def get_covenants(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     lotes = await db.covenants.find(tenant_filter(user)).sort("created_at", -1).to_list(50)
     for l in lotes:
         l["_id"] = str(l["_id"])
@@ -835,8 +916,7 @@ async def get_covenants(user: User = Depends(get_current_user)):
 
 @finance_router.post("/finance/covenants/tiss")
 async def generate_tiss_batch(payload: TissRequest, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     doc = {
         "lote_id": f"tiss_{uuid.uuid4().hex[:8]}",
         "clinic_id": tenant_id(user), "owner_user_id": tenant_id(user),
@@ -852,8 +932,7 @@ async def generate_tiss_batch(payload: TissRequest, user: User = Depends(get_cur
 
 @finance_router.get("/finance/nfse")
 async def get_nfse(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     notas = await db.nfse.find(tenant_filter(user)).sort("created_at", -1).to_list(50)
     for n in notas:
         n["_id"] = str(n["_id"])
@@ -861,8 +940,7 @@ async def get_nfse(user: User = Depends(get_current_user)):
 
 @finance_router.post("/finance/nfse/emit")
 async def emit_nfse(payload: NFSeRequest, user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     doc = {
         "nfse_id": f"nfse_{uuid.uuid4().hex[:10]}",
         "clinic_id": tenant_id(user), "owner_user_id": tenant_id(user),
@@ -881,8 +959,7 @@ async def emit_nfse(payload: NFSeRequest, user: User = Depends(get_current_user)
 
 @finance_router.get("/finance/dmed/export")
 async def export_dmed(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403)
+    require_permission(user, "financial")
     paid_pkgs = await db.packages.find(tenant_filter(user, {"status": {"$in": ["paid", "pago"]}})).to_list(None)
     output = io.StringIO()
     writer = csv.writer(output, delimiter=';')
@@ -903,8 +980,7 @@ async def export_dmed(user: User = Depends(get_current_user)):
 
 @finance_router.get("/finance/covenants/repasse/pdf")
 async def download_repasse_pdf(user: User = Depends(get_current_user)):
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
     paid_pkgs = await db.packages.find(tenant_filter(user, {"status": {"$in": ["paid", "pago"]}})).to_list(None)
     total_revenue = sum(float(p.get("amount", 0)) for p in paid_pkgs)
     parte_clinica = total_revenue * 0.30
@@ -963,8 +1039,7 @@ async def download_repasse_pdf(user: User = Depends(get_current_user)):
 @finance_router.post("/reports/irpf")
 async def generate_irpf(payload: IRPFRequest, user: User = Depends(get_current_user)):
     """Emissão Oficial do Recibo IRPF em PDF com ReportLab e Log de Auditoria LGPD"""
-    if user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Acesso restrito")
+    require_permission(user, "financial")
 
     pat = await verify_patient_ownership(payload.patient_id, user)
     if not pat:
