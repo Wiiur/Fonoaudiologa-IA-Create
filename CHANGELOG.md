@@ -4,6 +4,30 @@ Todas as mudanças relevantes do VoxIntelligence. A versão atual vive no
 arquivo `VERSION` (fonte única; sincronia verificada por
 `scripts/check_version_sync.py`).
 
+## 0.11.0-beta — Editor de relatórios real (2026-12-14)
+
+### Corrigido
+- A "IA" do relatório era simulada (template fixo inventando disfonia/conduta,
+  revisão com 4 palavras hardcoded, exportação em texto puro renomeada).
+  Removida e substituída por integração real.
+
+### Adicionado
+- **Corrigir escrita** com escolha de modo: só ortografia/pontuação/espaçamento
+  ou também melhorar a redação. Motor local pt-BR por regras (funciona sem
+  chave) + seam LLM opcional via `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`
+  (fallback `OPENROUTER_API_KEY`/`GEMINI_API_KEY`); a origem é sempre rotulada.
+- **Sugestões uma a uma**: original → sugestão, categoria e motivo; aceitar/
+  rejeitar individual ou todas; nada muda sem o toque da fono.
+- **Editor tipo documento**: página A4, fontes, tamanhos 10–24px, títulos,
+  negrito/itálico/sublinhado, cor, alinhamento (incl. centralizar/justificar),
+  listas, espaçamento entre linhas; PDF real preservando formatação, com
+  marca "Rascunho — não finalizado" até finalizar.
+- **Rascunhar a partir da ficha**: só dados reais do prontuário, fontes
+  listadas, `[preencher: ...]` onde falta informação, conduta nunca inventada.
+- **Ciclo com revisão obrigatória**: rascunho → revisado (atestado) →
+  finalizado (só doctor, atestado, imutável; complemento só por adendo),
+  histórico de versões e auditoria.
+
 ## 0.10.0-beta — Ficha sem duplicatas + P0 quick wins (2026-12-14)
 
 ### Corrigido (ficha do paciente)

@@ -1,0 +1,246 @@
+/* ReportEditor — document-like Quill surface.
+   Palette follows the app: stone neutrals, #D46F54 accent, indigo for AI. */
+
+.report-editor {
+  --report-accent: #d46f54;
+  --report-ink: #292524; /* stone-800 */
+  --report-muted: #78716c; /* stone-500 */
+  --report-border: #e7e5e4; /* stone-200 */
+}
+
+/* ---- Toolbar: sticky, roomy touch targets, wraps instead of overflowing ---- */
+.report-editor .ql-toolbar.ql-snow {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--report-border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 6px 18px -10px rgba(41, 37, 36, 0.35);
+  font-family: inherit;
+}
+.report-editor .ql-toolbar .ql-formats {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+.report-editor .ql-toolbar button {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 9px;
+  color: #44403c;
+}
+.report-editor .ql-toolbar button:hover,
+.report-editor .ql-toolbar button:focus-visible {
+  background: #f5f5f4;
+  color: var(--report-accent);
+}
+.report-editor .ql-toolbar button.ql-active {
+  background: #f7e8e3;
+  color: #b75c46;
+}
+.report-editor .ql-toolbar button:focus-visible,
+.report-editor .ql-picker-label:focus-visible {
+  outline: 3px solid #e9a13b;
+  outline-offset: 1px;
+}
+.report-editor .ql-snow .ql-stroke { stroke: currentColor; }
+.report-editor .ql-snow .ql-fill { fill: currentColor; }
+.report-editor .ql-snow .ql-picker { color: #44403c; font-size: 13px; height: 40px; }
+.report-editor .ql-snow .ql-picker-label {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 26px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.report-editor .ql-snow .ql-picker-label:hover { background: #f5f5f4; }
+.report-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label {
+  border-color: var(--report-border);
+  background: #fff;
+  color: var(--report-ink);
+}
+.report-editor .ql-snow .ql-picker-options {
+  z-index: 40;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--report-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 32px -16px rgba(41, 37, 36, 0.4);
+}
+.report-editor .ql-snow .ql-picker-item {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #44403c;
+}
+.report-editor .ql-snow .ql-picker-item:hover { background: #f5f5f4; color: var(--report-ink); }
+.report-editor .ql-snow .ql-picker-item.ql-selected { color: #b75c46; font-weight: 600; }
+.report-editor .ql-snow .ql-color-picker .ql-picker-options { width: 176px; }
+.report-editor .ql-snow .ql-color-picker .ql-picker-item {
+  width: 28px; height: 28px; min-height: 28px; margin: 2px; padding: 0;
+  border-radius: 6px;
+}
+
+/* Picker widths + pt-BR labels (values come from the registered whitelists) */
+.report-editor .ql-picker.ql-font { width: 148px; }
+.report-editor .ql-picker.ql-size { width: 78px; }
+.report-editor .ql-picker.ql-header { width: 118px; }
+.report-editor .ql-picker.ql-lineheight { width: 128px; }
+.report-editor .ql-picker-label::before,
+.report-editor .ql-picker-item::before { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.report-editor .ql-picker.ql-font .ql-picker-label::before,
+.report-editor .ql-picker.ql-font .ql-picker-item::before { content: "Padrão"; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="serif"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="serif"]::before { content: "Serifada"; font-family: Georgia, "Times New Roman", serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="sans-serif"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="sans-serif"]::before { content: "Sem serifa"; font-family: Arial, Helvetica, sans-serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="monospace"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="monospace"]::before { content: "Monoespaçada"; font-family: "Courier New", monospace; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="Georgia"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="Georgia"]::before { content: "Georgia"; font-family: Georgia, serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="Times New Roman"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="Times New Roman"]::before { content: "Times New Roman"; font-family: "Times New Roman", serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="Arial"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="Arial"]::before { content: "Arial"; font-family: Arial, sans-serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="Verdana"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="Verdana"]::before { content: "Verdana"; font-family: Verdana, sans-serif; }
+.report-editor .ql-picker.ql-font .ql-picker-label[data-value="Courier New"]::before,
+.report-editor .ql-picker.ql-font .ql-picker-item[data-value="Courier New"]::before { content: "Courier New"; font-family: "Courier New", monospace; }
+
+.report-editor .ql-picker.ql-size .ql-picker-label::before,
+.report-editor .ql-picker.ql-size .ql-picker-item::before { content: "12"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="10px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="10px"]::before { content: "10"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="11px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="11px"]::before { content: "11"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="12px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { content: "12"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="14px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { content: "14"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="16px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { content: "16"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="18px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { content: "18"; }
+.report-editor .ql-picker.ql-size .ql-picker-label[data-value="24px"]::before,
+.report-editor .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { content: "24"; }
+
+.report-editor .ql-picker.ql-header .ql-picker-label::before,
+.report-editor .ql-picker.ql-header .ql-picker-item::before { content: "Texto normal"; }
+.report-editor .ql-picker.ql-header .ql-picker-label[data-value="1"]::before,
+.report-editor .ql-picker.ql-header .ql-picker-item[data-value="1"]::before { content: "Título 1"; }
+.report-editor .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,
+.report-editor .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: "Título 2"; }
+.report-editor .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,
+.report-editor .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: "Título 3"; }
+
+.report-editor .ql-picker.ql-lineheight .ql-picker-label::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item::before { content: "Espaçamento"; }
+.report-editor .ql-picker.ql-lineheight .ql-picker-label[data-value="1"]::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item[data-value="1"]::before { content: "Simples (1,0)"; }
+.report-editor .ql-picker.ql-lineheight .ql-picker-label[data-value="1.15"]::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item[data-value="1.15"]::before { content: "1,15"; }
+.report-editor .ql-picker.ql-lineheight .ql-picker-label[data-value="1.5"]::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item[data-value="1.5"]::before { content: "1,5"; }
+.report-editor .ql-picker.ql-lineheight .ql-picker-label[data-value="1.8"]::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item[data-value="1.8"]::before { content: "1,8"; }
+.report-editor .ql-picker.ql-lineheight .ql-picker-label[data-value="2"]::before,
+.report-editor .ql-picker.ql-lineheight .ql-picker-item[data-value="2"]::before { content: "Duplo (2,0)"; }
+
+/* ---- The A4-like page ---- */
+.report-editor .ql-container.ql-snow {
+  border: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  color: var(--report-ink);
+}
+.report-editor .ql-editor {
+  min-height: 52vh;
+  padding: 28px 22px 48px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+@media (min-width: 768px) {
+  .report-editor .ql-editor { min-height: 62vh; padding: 56px 64px 72px; }
+}
+.report-editor .ql-editor.ql-blank::before {
+  left: 22px; right: 22px;
+  color: #a8a29e;
+  font-style: italic;
+}
+@media (min-width: 768px) {
+  .report-editor .ql-editor.ql-blank::before { left: 64px; right: 64px; }
+}
+.report-editor .ql-editor p { margin: 0 0 0.65em; }
+.report-editor .ql-editor h1 { font-size: 1.6em; line-height: 1.25; margin: 0.4em 0 0.5em; font-weight: 700; }
+.report-editor .ql-editor h2 { font-size: 1.3em; line-height: 1.3; margin: 0.9em 0 0.45em; font-weight: 700; }
+.report-editor .ql-editor h3 { font-size: 1.12em; line-height: 1.35; margin: 0.9em 0 0.4em; font-weight: 700; }
+.report-editor .ql-editor blockquote {
+  border-left: 3px solid #e7c9c0;
+  padding-left: 16px;
+  margin: 0.8em 0;
+  color: #57534e;
+}
+.report-editor .ql-editor ul, .report-editor .ql-editor ol { padding-left: 1.4em; margin: 0 0 0.65em; }
+.report-editor .ql-editor li { margin-bottom: 0.25em; }
+
+/* Legacy class-based formats from older saved reports still display. */
+.report-editor .ql-font-serif { font-family: Georgia, "Times New Roman", serif; }
+.report-editor .ql-font-monospace { font-family: "Courier New", monospace; }
+.report-editor .ql-size-small { font-size: 0.75em; }
+.report-editor .ql-size-large { font-size: 1.5em; }
+.report-editor .ql-size-huge { font-size: 2.5em; }
+
+/* Read-only (finalized) document: no caret affordances. */
+.report-editor.is-readonly .ql-editor { cursor: default; }
+
+/* ---- Print: only the page, no app chrome ---- */
+.report-print-header { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .report-print-area, .report-print-area * { visibility: visible; }
+  /* Unconstrain the dialog/scroll ancestors so the document can flow
+     across printed pages instead of clipping to the modal viewport. */
+  .report-dialog {
+    position: static !important;
+    transform: none !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .report-scroll { overflow: visible !important; height: auto !important; }
+  .report-print-area {
+    width: 100%;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .report-print-header { display: block; margin-bottom: 24px; }
+  .report-editor .ql-toolbar { display: none !important; }
+  .report-page-sheet { box-shadow: none !important; border: none !important; border-radius: 0 !important; }
+  .report-editor .ql-editor { min-height: auto; padding: 0; overflow: visible; }
+}
+
+/* Icon pickers (align/color/background): compact, icon visible */
+.report-editor .ql-snow .ql-icon-picker .ql-picker-label,
+.report-editor .ql-snow .ql-color-picker .ql-picker-label {
+  width: 40px; padding: 0 8px; justify-content: center;
+}
+.report-editor .ql-snow .ql-icon-picker .ql-picker-label svg,
+.report-editor .ql-snow .ql-color-picker .ql-picker-label svg { width: 18px; height: 18px; }

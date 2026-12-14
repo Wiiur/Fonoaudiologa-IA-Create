@@ -48,6 +48,7 @@ from core import (
 )
 from finance_routes import finance_router
 from clinical_routes import clinical_router
+from report_routes import report_router
 from docs_routes import docs_router
 from version import APP_VERSION, IS_BETA, BETA_LABEL
 from google_oauth import (
@@ -71,6 +72,9 @@ api_router.include_router(finance_router)
 api_router.include_router(clinical_router)
 # Documentos CFFa 645, recuperação de senha e exportação JSON
 api_router.include_router(docs_router)
+# Relatórios: correção de texto, rascunho do prontuário, ciclo de vida
+# (rascunho/revisado/finalizado/adendo) e exportação PDF
+api_router.include_router(report_router)
 
 # Uploads NÃO são servidos publicamente: download só via rota autenticada
 # e escopada por clínica (ver /attachments/{id}/download).
@@ -244,13 +248,6 @@ class ActivityCreate(BaseModel):
 class FolderCreate(BaseModel):
     patient_id: str
     name: str
-
-class ReportCreate(BaseModel):
-    patient_id: str
-    title: str
-    content: str
-    format: str
-    status: str
 
 class ProtocolUpdate(BaseModel):
     patient_id: str
@@ -1037,46 +1034,6 @@ async def secure_download_file(file_url: str, patient_id: str = None, user: User
     if not attachment:
         raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
     return await download_attachment(attachment["attachment_id"], user)
-
-@api_router.post("/reports")
-async def create_report(report: ReportCreate, user: User = Depends(get_current_user)):
-    require_permission(user, "clinical")
-    await verify_patient_ownership(report.patient_id, user)
-    new_report = report.model_dump()
-    new_report["report_id"] = f"rep_{uuid.uuid4().hex[:8]}"
-    new_report["date"] = date.today().isoformat()
-    stamp_tenant(new_report, user)
-    await db.reports.insert_one(new_report)
-    del new_report["_id"]
-    return new_report
-
-@api_router.put("/reports/{report_id}")
-async def update_report(report_id: str, report: ReportCreate, user: User = Depends(get_current_user)):
-    require_permission(user, "clinical")
-    await verify_patient_ownership(report.patient_id, user)
-    updated_data = report.model_dump()
-    updated_data["date"] = date.today().isoformat()
-    result = await db.reports.update_one(tenant_filter(user, {"report_id": report_id}), {"$set": updated_data})
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Relatório não encontrado")
-    return {"msg": "Relatório atualizado com sucesso"}
-
-@api_router.get("/reports")
-async def get_reports(patient_id: Optional[str] = None, user: User = Depends(get_current_user)):
-    require_permission(user, "clinical")
-    if patient_id:
-        await verify_patient_ownership(patient_id, user)
-    q = tenant_filter(user, {"patient_id": patient_id} if patient_id else None)
-    reports = await db.reports.find(q).to_list(100)
-    for r in reports:
-        r["_id"] = str(r["_id"])
-    return reports
-
-@api_router.delete("/reports/{report_id}")
-async def delete_report(report_id: str, user: User = Depends(get_current_user)):
-    require_permission(user, "clinical")
-    await db.reports.delete_one(tenant_filter(user, {"report_id": report_id}))
-    return {"msg": "Relatório deletado com sucesso"}
 
 @api_router.post("/protocols")
 async def save_protocol(protocol: ProtocolUpdate, user: User = Depends(get_current_user)):

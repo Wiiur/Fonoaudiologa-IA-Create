@@ -17,14 +17,12 @@ import {
   Phone, Target, Lock, CheckCircle2, XCircle, X, FileClock, Paperclip, BarChart, 
   UploadCloud, File, Image as ImageIcon, Music, Video, Trash2, Download,
   Folder, FolderPlus, FolderOpen, ChevronRight, Eye, Plus, Home, Stethoscope, 
-  CheckSquare, Calendar, Award, Sparkles, LayoutTemplate, Wand2, Save, FileDown, CircleDollarSign,
+  CheckSquare, Calendar, Award, Sparkles, LayoutTemplate, Save, CircleDollarSign,
   Bot, PenTool, ClipboardList, ClipboardEdit, RotateCcw, Share2, BrainCircuit, 
   Mic, AlertCircle, ExternalLink, AudioLines, DollarSign, Receipt, TrendingUp, ShieldAlert, Smartphone, Wallet, Table2, Info, HelpCircle
 } from 'lucide-react';
 
-// Importações do Editor de Texto Rico (Laudos)
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import ReportEditor, { normalizeReportStatus, REPORT_STATUS_META } from '../components/ReportEditor';
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -147,25 +145,9 @@ export default function PatientDetail() {
   // BLOCO 5: ESTADOS DE RELATÓRIOS E AUDITORIA CLÍNICA
   // ==========================================
   const [isReportEditorOpen, setIsReportEditorOpen] = useState(false);
-  const [isAiThinking, setIsAiThinking] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [reportForm, setReportForm] = useState({ title: "", content: "", format: "clinico", status: "draft" });
+  const [selectedReport, setSelectedReport] = useState(null);
+  const [reportEditorSession, setReportEditorSession] = useState(0);
   const [reportToDelete, setReportToDelete] = useState(null);
-  const [reviewSuggestions, setReviewSuggestions] = useState(null); 
-
-  const quillModules = {
-    toolbar: [
-      [{ 'font': [] }, { 'size': ['small', false, 'large', 'huge'] }],
-      [{ 'header': [1, 2, 3, 4, 5, 6, false] }],
-      ['bold', 'italic', 'underline', 'strike'],
-      [{ 'color': [] }, { 'background': [] }],
-      [{ 'align': [] }],
-      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-      [{ 'indent': '-1'}, { 'indent': '+1' }],
-      ['blockquote', 'code-block'],
-      ['clean']
-    ],
-  };
 
   // ==========================================
   // BLOCO 6: ESTADOS DA INTELIGÊNCIA E FINANCEIRO
@@ -357,19 +339,6 @@ export default function PatientDetail() {
     onError: () => toast.error("Erro ao salvar atividade.")
   });
 
-  const saveReportMutation = useMutation({
-    mutationFn: async (payload) => {
-      if (payload.report_id) return await api.put(`/reports/${payload.report_id}`, payload);
-      return await api.post('/reports', payload);
-    },
-    onSuccess: (_, variables) => {
-      toast.success(variables.status === 'draft' ? "Rascunho salvo no histórico!" : "Relatório finalizado salvo com sucesso!");
-      setIsReportEditorOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["reports", id] });
-    },
-    onError: () => toast.error("Erro ao salvar o relatório no banco de dados.")
-  });
-
   const deleteReportMutation = useMutation({
     mutationFn: async (reportId) => await api.delete(`/reports/${reportId}`),
     onSuccess: (_, deletedId) => {
@@ -382,7 +351,7 @@ export default function PatientDetail() {
           label: "Desfazer",
           onClick: async () => {
             try {
-              await api.post('/reports', { patient_id: id, title: backup.title, content: backup.content, format: backup.format, status: backup.status });
+              await api.post('/reports', { patient_id: id, title: backup.title, content: backup.content, content_html: backup.content_html || backup.content, content_text: backup.content_text, format: backup.format, status: 'draft', origin: backup.origin, ai_engine: backup.ai_engine });
               queryClient.invalidateQueries({ queryKey: ["reports", id] });
               toast.success("Exclusão desfeita! O relatório voltou.");
             } catch (e) { toast.error("Erro ao restaurar o relatório."); }
@@ -391,7 +360,7 @@ export default function PatientDetail() {
         duration: 6000, 
       });
     },
-    onError: () => toast.error("Erro ao excluir relatório.")
+    onError: (err) => toast.error(err?.response?.data?.detail || "Erro ao excluir relatório.")
   });
 
   const generateIrpfMutation = useMutation({
@@ -643,129 +612,15 @@ export default function PatientDetail() {
   };
 
   const handleOpenNewReport = () => {
-    setReportForm({ report_id: null, title: "Novo Relatório", content: "", format: "clinico", status: "draft" });
-    setAiPrompt("");
-    setReviewSuggestions(null); 
+    setSelectedReport(null);
+    setReportEditorSession((n) => n + 1);
     setIsReportEditorOpen(true);
   };
 
   const handleOpenExistingReport = (report) => {
-    setReportForm({ 
-      report_id: report.report_id || report.id, 
-      title: report.title, content: report.content || "", format: report.format, status: report.status 
-    });
-    setAiPrompt("");
-    setReviewSuggestions(null); 
+    setSelectedReport(report);
+    setReportEditorSession((n) => n + 1);
     setIsReportEditorOpen(true);
-  };
-
-  const handleCopilotGenerate = async () => {
-    setIsAiThinking(true);
-    try {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      
-      const temESV = protocolsState.esv !== null;
-      const temCAPEV = protocolsState.capeV !== null;
-      
-      const textoGerado = `
-        <h2 style="text-align: center;"><strong>LAUDO FONOAUDIOLÓGICO CLÍNICO</strong></h2>
-        <p><br></p>
-        <p><strong>Paciente:</strong> ${p?.name || 'Não informado'}</p>
-        <p><strong>Idade:</strong> ${displayAge !== null ? `${displayAge} anos` : 'Não informada'}</p>
-        <p><br></p>
-        <p><strong>1. HISTÓRICO CLÍNICO E AVALIAÇÃO INSTRUMENTAL</strong></p>
-        <p>O paciente apresenta quadro de disfonia caracterizado por "${p?.chief_complaint || 'queixas vocais'}". 
-        ${temCAPEV ? `Na Avaliação Perceptivo-Auditiva (CAPE-V), evidenciou-se Grau Geral de ${protocolsState.capeV.score}/100, apontando desvio fonatório <sup>[1]</sup>.` : 'Avaliação perceptivo-auditiva pendente.'} 
-        ${temESV ? `A Escala de Sintomas Vocais (ESV) indicou pontuação de ${protocolsState.esv.score}, evidenciando impacto na qualidade de vida e rotina do paciente <sup>[2]</sup>.` : ''}</p>
-        <p><br></p>
-        <p><strong>2. EVOLUÇÃO TERAPÊUTICA</strong></p>
-        <p>Durante o processo terapêutico, optou-se pela aplicação de Exercícios de Trato Vocal Semi-Ocluído (ETVSO). Esta técnica promove o reequilíbrio miofuncional, a redução do impacto colisional entre as pregas vocais e melhora a impedância acústica do trato vocal, favorecendo o conforto fônico <sup>[3]</sup>.</p>
-        <p><br></p>
-        <p><strong>3. CONDUTA / PARECER</strong></p>
-        <p>Diante do quadro apresentado e da evolução clínica, sugere-se a continuidade da fonoterapia semanal, bem acompanhamento com equipe multidisciplinar (Otorrinolaringologia) para controle de imagens laríngeas.</p>
-        <p><br></p>
-        <hr>
-        <p><span style="font-size: 10px; color: #666666;"><strong>REFERÊNCIAS CIENTÍFICAS:</strong></span></p>
-        <p><span style="font-size: 10px; color: #666666;">[1] Consenso ASHA (2003) para a avaliação perceptivo-auditiva da voz (CAPE-V).</span></p>
-        <p><span style="font-size: 10px; color: #666666;">[2] Behlau M, et al. Validação da Escala de Sintomas Vocais (ESV) no Brasil.</span></p>
-        <p><span style="font-size: 10px; color: #666666;">[3] Titze IR. Voice training and therapy with a semi-occluded vocal tract: Rationale and scientific underpinnings. J Speech Lang Hear Res. 2006.</span></p>
-      `;
-      
-      setReportForm(prev => ({ ...prev, content: textoGerado }));
-      toast.success("Laudo gerado. Referências científicas inseridas automaticamente no rodapé.");
-    } catch { toast.error("Erro ao gerar relatório com a IA."); } finally { setIsAiThinking(false); }
-  };
-
-  const handleCopilotReview = async () => {
-    if (!reportForm.content.trim() || reportForm.content === '<p><br></p>') return toast.error("Escreva algo primeiro para a IA revisar.");
-    setIsAiThinking(true);
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    const textoAtual = reportForm.content.toLowerCase();
-    const sugestoesDaAuditoria = [];
-
-    if (textoAtual.includes("anus")) {
-      sugestoesDaAuditoria.push({
-        id: "sug_anus", type: "ortografia", title: "Erro Ortográfico / Digitação",
-        original: "anus", suggestion: "anos", reason: "Correção ortográfica necessária para manter o profissionalismo.", source: null, link: null
-      });
-    }
-
-    if (textoAtual.includes("sesss")) {
-      sugestoesDaAuditoria.push({
-        id: "sug_sess", type: "ortografia", title: "Erro de Digitação Detectado",
-        original: "sesss", suggestion: "sessões", reason: "A palavra 'sesss' está incorreta. O termo correto é 'sessões'.", source: null, link: null
-      });
-    }
-
-    if (textoAtual.includes("cptação")) {
-      sugestoesDaAuditoria.push({
-        id: "sug_coap", type: "ortografia", title: "Nomenclatura Técnica Incompleta",
-        original: "cptação", suggestion: "coaptação", reason: "O termo clínico correto para o fechamento das pregas vocais é 'coaptação'.", source: "Glossário de Termos Vocais - SBFa", link: "https://sbfa.org.br/"
-      });
-    }
-
-    if (textoAtual.includes("sussurro")) {
-      sugestoesDaAuditoria.push({
-        id: "sug_1", type: "cientifico", title: "Divergência Científica Detectada",
-        original: "sussurro", suggestion: "fonação suave", reason: "O sussurro forçado gera maior atrito nas pregas vocais e contração supraglótica, sendo contraindicado em quadros tensionais.", source: "Behlau, M. Voz: O Livro do Especialista. Vol 2. Cap. 14.", link: "https://sbfa.org.br/portal22/pdf/diretrizes_voz.pdf"
-      });
-    }
-
-    if (sugestoesDaAuditoria.length === 0) {
-      toast.success("O texto está excelente! Nenhuma divergência científica, clínica ou ortográfica foi encontrada pela IA.");
-      setReviewSuggestions(null);
-      setIsAiThinking(false);
-      return;
-    }
-
-    setReviewSuggestions(sugestoesDaAuditoria);
-    toast.warning(`Auditoria concluída! A IA encontrou ${sugestoesDaAuditoria.length} pontos para revisão.`);
-    setIsAiThinking(false);
-  };
-
-  const acceptSuggestion = (sug) => {
-    const regex = new RegExp(sug.original, "gi");
-    let novoTexto = reportForm.content.replace(regex, sug.suggestion);
-    setReportForm(prev => ({...prev, content: novoTexto}));
-    setReviewSuggestions(prev => prev.filter(item => item.id !== sug.id));
-    toast.success("Correção aplicada com sucesso!");
-  };
-
-  const rejectSuggestion = (id) => {
-    setReviewSuggestions(prev => prev.filter(item => item.id !== id));
-  };
-
-  const handleExportReport = (type) => {
-    const plainText = reportForm.content.replace(/<[^>]+>/g, '\n').replace(/\n\s*\n/g, '\n\n');
-    const element = document.createElement("a");
-    const file = new Blob([plainText], {type: 'text/plain'});
-    element.href = URL.createObjectURL(file);
-    element.download = `${reportForm.title.replace(/\s+/g, '_')}.${type === 'word' ? 'doc' : 'pdf'}`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-    toast.success(`Relatório exportado como ${type.toUpperCase()}!`);
   };
 
   const handleGenerateAiInstructions = async () => {
@@ -1659,15 +1514,17 @@ export default function PatientDetail() {
               {reportsHistory.map(report => (
                 <div key={report.report_id || report.id} onClick={() => handleOpenExistingReport(report)} className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#D46F54]/50 transition-all cursor-pointer group flex flex-col h-full">
                   <div className="flex justify-between items-start mb-3">
-                    <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${report.status === 'final' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
-                      {report.status === 'final' ? 'Finalizado' : 'Rascunho'}
+                    <div className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ring-1 ${REPORT_STATUS_META[normalizeReportStatus(report.status)].chipClass}`}>
+                      {REPORT_STATUS_META[normalizeReportStatus(report.status)].label}
                     </div>
                     
                     <div className="flex items-center gap-2">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); setReportToDelete(report); }} 
-                        className="p-1 text-stone-300 hover:text-rose-500 hover:bg-rose-50 rounded transition-colors"
-                        title="Excluir Relatório"
+                      <button
+                        onClick={(e) => { e.stopPropagation(); if (normalizeReportStatus(report.status) !== 'finalized') setReportToDelete(report); }}
+                        disabled={normalizeReportStatus(report.status) === 'finalized'}
+                        aria-label={normalizeReportStatus(report.status) === 'finalized' ? 'Relatório finalizado não pode ser excluído' : 'Excluir relatório'}
+                        className="flex h-11 w-11 items-center justify-center text-stone-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D46F54] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-stone-400"
+                        title={normalizeReportStatus(report.status) === 'finalized' ? 'Relatório finalizado não pode ser excluído' : 'Excluir Relatório'}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -1676,7 +1533,7 @@ export default function PatientDetail() {
                   </div>
                   <h4 className="font-bold text-stone-800 mb-1 flex-1">{report.title}</h4>
                   <div className="flex justify-between items-center mt-4 pt-4 border-t border-stone-100 text-xs font-bold text-stone-400">
-                    <span>{report.date}</span>
+                    <span>{report.date || (report.created_at ? new Date(report.created_at).toLocaleDateString('pt-BR') : '')}</span>
                     <span className="uppercase">{report.format}</span>
                   </div>
                 </div>
@@ -1971,63 +1828,17 @@ export default function PatientDetail() {
       </Dialog>
 
       {/* ========================================== */}
-      {/* MODAL 5: EDITOR DE RELATÓRIOS + COPILOTO IA */}
+      {/* MODAL 5: EDITOR DE RELATÓRIOS (ReportEditor) */}
       {/* ========================================== */}
-      <Dialog open={isReportEditorOpen} onOpenChange={setIsReportEditorOpen}>
-        <DialogContent className="max-w-5xl w-[95vw] max-h-[92vh] overflow-y-auto bg-stone-50 rounded-3xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4 mb-4">
-            <Input
-              value={reportForm.title}
-              onChange={(e) => setReportForm(prev => ({ ...prev, title: e.target.value }))}
-              className="font-heading text-xl font-bold bg-white h-11 max-w-md"
-              placeholder="Título do Relatório ou Laudo"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={handleCopilotGenerate} disabled={isAiThinking} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold h-10 rounded-xl">
-                <Wand2 size={14} className="mr-1.5" /> {isAiThinking ? "Processando IA..." : "Redigir Laudo com IA"}
-              </Button>
-              <Button type="button" variant="outline" onClick={handleCopilotReview} disabled={isAiThinking} className="border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 text-xs font-bold h-10 rounded-xl">
-                <Sparkles size={14} className="mr-1.5" /> Auditar Texto (IA)
-              </Button>
-              <Button type="button" variant="outline" onClick={() => handleExportReport('doc')} className="text-xs font-bold h-10 rounded-xl">
-                <FileDown size={14} className="mr-1.5" /> Exportar DOC
-              </Button>
-            </div>
-          </div>
-
-          {reviewSuggestions && reviewSuggestions.length > 0 && (
-            <div className="mb-4 space-y-2 bg-amber-50 border border-amber-200 p-4 rounded-2xl">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 mb-2">Sugestões da Auditoria Clínica IA</h4>
-              {reviewSuggestions.map(sug => (
-                <div key={sug.id} className="bg-white p-3 rounded-xl border border-amber-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
-                  <div>
-                    <span className="font-bold text-rose-600 line-through mr-2">{sug.original}</span>
-                    <span className="font-bold text-emerald-700">→ {sug.suggestion}</span>
-                    <p className="text-stone-500 mt-0.5">{sug.reason}</p>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <Button size="sm" onClick={() => acceptSuggestion(sug)} className="bg-emerald-600 text-white h-8 text-xs">Aceitar</Button>
-                    <Button size="sm" variant="ghost" onClick={() => rejectSuggestion(sug.id)} className="h-8 text-xs">Ignorar</Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden mb-4">
-            <ReactQuill theme="snow" value={reportForm.content} onChange={(val) => setReportForm(prev => ({ ...prev, content: val }))} modules={quillModules} className="min-h-[320px]" />
-          </div>
-
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => saveReportMutation.mutate({ ...reportForm, patient_id: id, status: "draft" })} disabled={saveReportMutation.isPending} className="rounded-xl font-bold">
-              Salvar Rascunho
-            </Button>
-            <Button onClick={() => saveReportMutation.mutate({ ...reportForm, patient_id: id, status: "final" })} disabled={saveReportMutation.isPending} className="bg-[#D46F54] hover:bg-[#B75C46] text-white rounded-xl font-bold">
-              <Save size={16} className="mr-2" /> Finalizar e Salvar Laudo
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ReportEditor
+        key={reportEditorSession}
+        open={isReportEditorOpen}
+        onOpenChange={setIsReportEditorOpen}
+        patientId={id}
+        patientName={p?.name}
+        initialReport={selectedReport}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["reports", id] })}
+      />
 
       {/* ========================================== */}
       {/* MODAL 6: CONFIRMAR EXCLUSÃO DE RELATÓRIO   */}
