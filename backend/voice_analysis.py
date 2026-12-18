@@ -57,7 +57,7 @@ def _safe_float(x, default: Optional[float] = None) -> Optional[float]:
         return default
 
 
-def analyze_audio(source_path: str, f0_min: float = 75.0, f0_max: float = 500.0) -> Dict:
+def analyze_audio(source_path: str, f0_min: float = 75.0, f0_max: float = 600.0) -> Dict:
     """Run full acoustic analysis. Returns dict of metrics (all floats or None)."""
     import parselmouth
     from parselmouth.praat import call
@@ -68,7 +68,7 @@ def analyze_audio(source_path: str, f0_min: float = 75.0, f0_max: float = 500.0)
         duration = float(sound.duration)
 
         # --- Pitch / F0 ---
-        pitch = sound.to_pitch(time_step=0.01, pitch_floor=f0_min, pitch_ceiling=f0_max)
+        pitch = sound.to_pitch(time_step=None, pitch_floor=f0_min, pitch_ceiling=f0_max)
         pv = pitch.selected_array["frequency"].astype(float)
         voiced = pv[pv > 0]
         f0_mean = float(np.mean(voiced)) if voiced.size else None
@@ -258,7 +258,7 @@ def _syllable_count(sound, threshold_db: float = -25.0, min_dip_db: float = 2.0,
 def _voiced_duration(sound, f0_min=50.0, f0_max=500.0) -> float:
     """Total voiced time (seconds)."""
     try:
-        pitch = sound.to_pitch(time_step=0.01, pitch_floor=f0_min, pitch_ceiling=f0_max)
+        pitch = sound.to_pitch(time_step=None, pitch_floor=f0_min, pitch_ceiling=f0_max)
         pv = pitch.selected_array["frequency"]
         return float((pv > 0).sum() * 0.01)
     except Exception:
@@ -456,9 +456,9 @@ def _full_acoustic(sound, quick: bool = False) -> Dict:
     """Extract acoustic metrics from an already-loaded Sound object (avoid re-reading)."""
     from parselmouth.praat import call
     out = {}
-    f0_min, f0_max = 75.0, 500.0
+    f0_min, f0_max = 75.0, 600.0
     try:
-        pitch = sound.to_pitch(time_step=0.01, pitch_floor=f0_min, pitch_ceiling=f0_max)
+        pitch = sound.to_pitch(time_step=None, pitch_floor=f0_min, pitch_ceiling=f0_max)
         pv = pitch.selected_array["frequency"].astype(float)
         voiced = pv[pv > 0]
         out["f0_mean_hz"] = _safe_float(float(np.mean(voiced))) if voiced.size else None

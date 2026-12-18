@@ -1704,7 +1704,13 @@ async def clinical_analytics(payload: AnalyticsRequest, user: User = Depends(get
 # ==========================================
 # 6. VOICE LAB (PRAAT) E DESAFIOS VOCAIS
 # ==========================================
-def analyze_audio(file_path: str):
+def analyze_audio(file_path: str, pitch_floor: float = 75.0, pitch_ceiling: float = 600.0):
+    # Padrao Praat Voice Report (2026-12-18): floor 75 Hz (100 p/ feminino,
+    # configuravel), ceiling 600 Hz, time step 0.0 = automatico
+    # (0.75/floor = 0.01 s a 75 Hz; no parselmouth isso e time_step=None).
+    # Jitter/shimmer: Get jitter/shimmer (local) do Praat sobre PointProcess
+    # (cc) — so ciclos vozeados entram; filtros max period factor 1.3 e
+    # max amplitude factor 1.6 descartam pares com salto de oitava/pausa.
     base_dir = os.path.dirname(os.path.abspath(__file__))
     if "storage_data" in file_path:
         sub_path = file_path[file_path.find("storage_data"):]
@@ -1726,7 +1732,15 @@ def analyze_audio(file_path: str):
         "wave_envelope": {"min": [], "max": [], "peak": 0.0},
         # Espectrograma REAL do Praat (grade dB normalizada 0-255), banda estreita/larga
         "spectrogram": {"max_freq_hz": 5000, "db_range": 70, "bands": {}},
-        "analysis_params": {"pitch_floor_hz": 75, "pitch_ceiling_hz": 500,
+        "analysis_params": {"pitch_floor_hz": pitch_floor, "pitch_ceiling_hz": pitch_ceiling,
+                            "time_step_sec": 0.0,  # 0.0 = automatico do Praat
+                            "jitter": {"shortest_period_sec": 0.0001, "longest_period_sec": 0.02,
+                                       "max_period_factor": 1.3},
+                            "shimmer": {"shortest_period_sec": 0.0001, "longest_period_sec": 0.02,
+                                        "max_period_factor": 1.3, "max_amplitude_factor": 1.6},
+                            # escalas de exibicao (View & Edit do Praat)
+                            "display": {"spectrogram_hz": [0, 5000], "pitch_hz": [50, 800],
+                                        "intensity_db": [50, 100]},
                             "formant_max_hz": 5500, "spectrogram_max_freq_hz": 5000},
     }
     if not os.path.exists(clean_path):
@@ -1737,7 +1751,7 @@ def analyze_audio(file_path: str):
         duration = sound.get_total_duration()
         metrics["duration_sec"] = round(duration, 2)
 
-        pitch = sound.to_pitch(pitch_floor=75, pitch_ceiling=500)
+        pitch = sound.to_pitch(time_step=None, pitch_floor=pitch_floor, pitch_ceiling=pitch_ceiling)
         f0_mean = call(pitch, "Get mean", 0, 0, "Hertz")
         f0_std = call(pitch, "Get standard deviation", 0, 0, "Hertz")
         if not np.isnan(f0_mean): metrics["f0_mean_hz"] = round(f0_mean, 2)
@@ -1759,7 +1773,7 @@ def analyze_audio(file_path: str):
             pass
 
         try:
-            harmonicity = call(sound, "To Harmonicity (cc)", 0.01, 75, 0.1, 1.0)
+            harmonicity = call(sound, "To Harmonicity (cc)", 0.01, pitch_floor, 0.1, 1.0)
             hnr = call(harmonicity, "Get mean", 0, 0)
             if not np.isnan(hnr): metrics["hnr_db"] = round(hnr, 2)
         except:

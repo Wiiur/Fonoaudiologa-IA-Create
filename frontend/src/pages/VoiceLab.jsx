@@ -350,25 +350,30 @@ export default function VoiceLab() {
       let seg = [], prevT = null;
       for (let i = 0; i < pTimeline.time.length; i++) {
         const t = pTimeline.time[i], freq = pTimeline.freq[i];
-        if (!(freq > 0)) continue;
+        // Fora de [pitch floor, ceiling] = nao-vozeado: quebra o segmento
+        // (nunca desenhar colado na base, como no View & Edit do Praat).
+        const floor = m.analysis_params?.pitch_floor_hz ?? 75;
+        const ceiling = m.analysis_params?.pitch_ceiling_hz ?? 600;
+        if (!(freq >= floor && freq <= ceiling)) {
+          if (seg.length) { pitchSegments.push(seg.join(' ')); seg = []; }
+          prevT = null; continue;
+        }
         if (prevT !== null && t - prevT > 0.03 && seg.length) { pitchSegments.push(seg.join(' ')); seg = []; }
         const x = (t / duration) * 100;
-        const nf = Math.min(500, Math.max(75, freq));
-        const y = 100 - ((nf - 75) / 425) * 100; // escala 75-500 Hz (parâmetros da análise)
+        const y = 100 - ((freq - 50) / 750) * 100; // eixo de exibicao 50-800 Hz
         seg.push(`${x},${y}`);
         prevT = t;
       }
       if (seg.length) pitchSegments.push(seg.join(' '));
     }
 
-    // 3. INTENSIDADE: escala fixa 30-100 dB (silêncio ~36 dB aparece no fundo,
-    //    sem ser achatado num piso falso de 50 dB).
+    // 3. INTENSIDADE: eixo de exibicao 50-100 dB (padrao View & Edit).
     let intensityPath = [];
     if (iTimeline?.time?.length) {
       for (let i = 0; i < iTimeline.time.length; i++) {
         const x = (iTimeline.time[i] / duration) * 100;
-        const db = Math.min(100, Math.max(30, iTimeline.db[i]));
-        intensityPath.push(`${x},${100 - ((db - 30) / 70) * 100}`);
+        const db = Math.min(100, Math.max(50, iTimeline.db[i]));
+        intensityPath.push(`${x},${100 - ((db - 50) / 50) * 100}`);
       }
     }
 
@@ -722,7 +727,9 @@ export default function VoiceLab() {
                        <div className="relative w-full h-[300px] bg-white rounded-xl border border-white/15 overflow-hidden">
                          <span className="absolute top-2 left-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">5000 Hz</span>
                          <span className="absolute bottom-2 left-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">0 Hz</span>
-                         <span className="absolute bottom-2 right-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">{(current.metrics?.duration_sec || 3).toFixed(2)}s</span>
+                         <span className="absolute top-2 right-2 text-xs text-[#2E5E8C] font-mono font-bold z-20 pointer-events-none bg-white/80 px-1 rounded">800 Hz</span>
+                        <span className="absolute bottom-8 right-2 text-xs text-[#2E5E8C] font-mono font-bold z-20 pointer-events-none bg-white/80 px-1 rounded">50 Hz</span>
+                        <span className="absolute bottom-2 right-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">{(current.metrics?.duration_sec || 3).toFixed(2)}s</span>
                          <SpectrogramCanvas band={praatData.spectrogram[spectroConfig.band]} className="absolute inset-0 w-full h-full" />
                          <svg className="absolute inset-0 w-full h-full z-10 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
                            {spectroConfig.showFormants && praatData.formants.map((f, i) => (
@@ -733,7 +740,7 @@ export default function VoiceLab() {
                            ))}
                          </svg>
                        </div>
-                       <p className="text-xs text-sage mt-2">Espectrograma real do Praat (0–5000 Hz, faixa dinâmica 70 dB). Banda estreita = janela 30 ms (harmônicos); larga = 5 ms (pulsos glóticos). Pitch em azul (75–500 Hz), formantes F1/F2/F3 em cores. Como no Praat, os pontinhos de formante também aparecem espalhados no silêncio/ruído — interprete só o trecho vozeado.</p>
+                       <p className="text-xs text-sage mt-2">Espectrograma real do Praat (0–5000 Hz, faixa dinâmica 70 dB). Banda estreita = janela 30 ms (harmônicos); larga = 5 ms (pulsos glóticos). Pitch em azul (eixo 50–800 Hz), formantes F1/F2/F3 em cores. Como no Praat, os pontinhos de formante também aparecem espalhados no silêncio/ruído — interprete só o trecho vozeado.</p>
                     </div>
                   </div>
 
@@ -830,11 +837,11 @@ export default function VoiceLab() {
                         <span className="absolute left-1 top-1 text-xs text-ink z-10 bg-white/80 px-1 rounded">5000 Hz</span>
                         <span className="absolute left-1 bottom-1 text-xs text-ink z-10 bg-white/80 px-1 rounded">0 Hz</span>
                         
-                        <span className="absolute right-1 top-1 text-xs text-[#2E5E8C] font-bold z-10 bg-white/80 px-1 rounded">500 Hz</span>
-                        <span className="absolute right-1 bottom-1 text-xs text-[#2E5E8C] font-bold z-10 bg-white/80 px-1 rounded">75 Hz</span>
+                        <span className="absolute right-1 top-1 text-xs text-[#2E5E8C] font-bold z-10 bg-white/80 px-1 rounded">800 Hz</span>
+                        <span className="absolute right-1 bottom-1 text-xs text-[#2E5E8C] font-bold z-10 bg-white/80 px-1 rounded">50 Hz</span>
                         
                         <span className="absolute right-12 top-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">100 dB</span>
-                        <span className="absolute right-12 bottom-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">30 dB</span>
+                        <span className="absolute right-12 bottom-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">50 dB</span>
 
                         {/* OVERLAY CLÍNICO DE ALTA PRECISÃO */}
                         <svg className="w-full h-full absolute inset-0 drop-shadow-sm" viewBox="0 0 100 100" preserveAspectRatio="none">

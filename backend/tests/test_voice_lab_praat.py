@@ -112,3 +112,19 @@ def test_formant_dots_in_silence_and_noise_like_praat(metrics):
         assert idx, f"sem amostras de formante em {lo}-{hi}s"
         dots = sum(1 for i in idx for k in ("f1", "f2", "f3") if ft[k][i] > 0)
         assert dots > 0, f"sem pontinhos de formante em {lo}-{hi}s"
+
+
+def test_voice_report_params_75_600(metrics):
+    # Correcao 2026-12-18: ceiling era 500; Voice Report = 75/600, step auto.
+    ap = metrics["analysis_params"]
+    assert ap["pitch_floor_hz"] == 75 and ap["pitch_ceiling_hz"] == 600
+    assert ap["time_step_sec"] == 0.0
+    assert ap["jitter"]["max_period_factor"] == 1.3
+    assert ap["shimmer"]["max_amplitude_factor"] == 1.6
+    assert ap["display"] == {"spectrogram_hz": [0, 5000], "pitch_hz": [50, 800],
+                             "intensity_db": [50, 100]}
+    # Praat 7.0.03 real a 75/600: f0 145.79, jitter 0.242, shimmer 0.844
+    assert metrics["jitter_local_pct"] == pytest.approx(0.242, abs=0.05)
+    assert metrics["shimmer_local_pct"] == pytest.approx(0.844, abs=0.05)
+    # pitch timeline: so vozeado dentro de [floor, ceiling]
+    assert all(75 <= f <= 600 for f in metrics["pitch_timeline"]["freq"])

@@ -39,7 +39,7 @@ def render_praat_plot(source_wav: str) -> bytes:
 
     # Pitch
     try:
-        pitch = sound.to_pitch(time_step=0.01, pitch_floor=75, pitch_ceiling=500)  # mesmos parâmetros do Voice Lab
+        pitch = sound.to_pitch(time_step=None, pitch_floor=75, pitch_ceiling=600)  # Voice Report: floor 75, ceiling 600, step auto
         pitch_values = pitch.selected_array["frequency"]
         pitch_values[pitch_values == 0] = np.nan
         pitch_xs = pitch.xs()
@@ -96,7 +96,7 @@ def render_praat_plot(source_wav: str) -> bytes:
         ax_p = ax_s.twinx()
         ax_p.plot(pitch_xs, pitch_values, "o", color="#D46F54", markersize=2.5, alpha=0.9, label="F0")
         ax_p.set_ylabel("F0 (Hz)", color="#D46F54", fontsize=9)
-        ax_p.set_ylim(75, 500)
+        ax_p.set_ylim(50, 800)  # eixo de exibicao do Praat
         ax_p.tick_params(axis="y", labelcolor="#D46F54", labelsize=8)
 
     if int_xs is not None and int_vals is not None:
@@ -104,6 +104,7 @@ def render_praat_plot(source_wav: str) -> bytes:
         ax_i.spines["right"].set_position(("outward", 45))
         ax_i.plot(int_xs, int_vals, color="#1e5aa8", linewidth=1.2, alpha=0.85, label="Intensity")
         ax_i.set_ylabel("Intensidade (dB)", color="#1e5aa8", fontsize=9)
+        ax_i.set_ylim(50, 100)  # eixo de exibicao do Praat
         ax_i.tick_params(axis="y", labelcolor="#1e5aa8", labelsize=8)
 
     # 3. Formants

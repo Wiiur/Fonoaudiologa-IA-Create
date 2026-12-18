@@ -1,0 +1,3 @@
+f0_mean=145.79
+jitter_pct=0.242
+shimmer_pct=0.844

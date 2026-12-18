@@ -6,7 +6,7 @@ frontend/package.json e frontend/src/constants/version.js nunca divirjam.
 """
 from pathlib import Path
 
-_FALLBACK_VERSION = "0.12.2-beta"
+_FALLBACK_VERSION = "0.12.3-beta"
 
 def _read_version() -> str:
     try:
