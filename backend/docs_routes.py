@@ -526,9 +526,12 @@ async def export_clinic(user: User = Depends(get_current_user)):
         data[name] = rows
         counts[name] = len(rows)
     # Contas da clínica (titular + equipe + pacientes vinculados), sem segredos.
-    users = await core.db.users.find(
-        {"$or": [{"clinic_id": tid}, {"owner_user_id": tid}, {"user_id": tid}]},
-        {"_id": 0}).to_list(1000)
+    # Fail-closed igual ao tenant_filter: conta com clinic_id de uma clínica
+    # e owner_user_id de outra NÃO entra na exportação de nenhuma das duas.
+    users = await core.db.users.find(tenant_filter(user), {"_id": 0}).to_list(1000)
+    titular = await core.db.users.find_one({"user_id": tid}, {"_id": 0})
+    if titular and all(u.get("user_id") != tid for u in users):
+        users.append(titular)
     team = await core.db.team.find(tenant_filter(user), {"_id": 0}).to_list(1000)
     data["users"] = [sanitize_for_export(u) for u in users]
     data["team"] = [sanitize_for_export(t) for t in team]

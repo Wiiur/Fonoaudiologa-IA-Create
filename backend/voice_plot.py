@@ -39,7 +39,7 @@ def render_praat_plot(source_wav: str) -> bytes:
 
     # Pitch
     try:
-        pitch = sound.to_pitch(time_step=0.01, pitch_floor=50, pitch_ceiling=600)
+        pitch = sound.to_pitch(time_step=0.01, pitch_floor=75, pitch_ceiling=500)  # mesmos parâmetros do Voice Lab
         pitch_values = pitch.selected_array["frequency"]
         pitch_values[pitch_values == 0] = np.nan
         pitch_xs = pitch.xs()
@@ -48,7 +48,7 @@ def render_praat_plot(source_wav: str) -> bytes:
 
     # Intensity
     try:
-        intensity = sound.to_intensity(minimum_pitch=50)
+        intensity = sound.to_intensity(minimum_pitch=100)
         int_xs = intensity.xs()
         int_vals = intensity.values.T.flatten()
     except Exception:
@@ -56,7 +56,7 @@ def render_praat_plot(source_wav: str) -> bytes:
 
     # Formants
     try:
-        formant = sound.to_formant_burg(time_step=0.01)
+        formant = call(sound, "To Formant (burg)", 0.01, 5, 5500, 0.025, 50)
         f_times = np.linspace(0.01, max(duration - 0.01, 0.02), 200)
         f_data = {1: [], 2: [], 3: []}
         for t in f_times:
@@ -84,7 +84,7 @@ def render_praat_plot(source_wav: str) -> bytes:
     ax_s = fig.add_subplot(gs[1])
     if sg_db is not None:
         ax_s.pcolormesh(X, Y, sg_db, cmap="Greys", shading="auto",
-                        vmin=np.nanpercentile(sg_db, 50), vmax=np.nanpercentile(sg_db, 99))
+                        vmin=np.nanmax(sg_db) - 70, vmax=np.nanmax(sg_db))
     ax_s.set_ylabel("Frequência (Hz)", fontsize=9)
     ax_s.set_title("Espectrograma · Pitch (F0) em vermelho · Intensidade em azul", fontsize=10, loc="left", color="#B75C46")
     ax_s.set_xlim(0, duration)
@@ -96,7 +96,7 @@ def render_praat_plot(source_wav: str) -> bytes:
         ax_p = ax_s.twinx()
         ax_p.plot(pitch_xs, pitch_values, "o", color="#D46F54", markersize=2.5, alpha=0.9, label="F0")
         ax_p.set_ylabel("F0 (Hz)", color="#D46F54", fontsize=9)
-        ax_p.set_ylim(0, 600)
+        ax_p.set_ylim(75, 500)
         ax_p.tick_params(axis="y", labelcolor="#D46F54", labelsize=8)
 
     if int_xs is not None and int_vals is not None:

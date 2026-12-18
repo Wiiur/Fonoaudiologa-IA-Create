@@ -124,21 +124,40 @@ def tenant_id(user: "User") -> str:
     return user.clinic_id or user.owner_user_id or user.user_id
 
 def tenant_filter(user: "User", extra: Optional[dict] = None) -> dict:
-    """Filtro obrigatório de isolamento entre clínicas.
+    """Filtro obrigatório, fail-closed, de isolamento entre clínicas.
 
-    Documentos novos carregam clinic_id; documentos legados são alcançados
-    pelo owner_user_id do titular da clínica (migração em scripts/). Nunca
-    retorna documentos de outra clínica.
+    Um documento só é visível quando TODOS os campos de tenant presentes
+    apontam para esta clínica e pelo menos um deles está presente:
+    - novo: clinic_id == owner_user_id == tenant;
+    - legado: só clinic_id ou só owner_user_id, igual ao tenant;
+    - clinic_id de uma clínica + owner_user_id de outra (registro
+      inconsistente/corrompido): invisível para AS DUAS até a migração de
+      reparo (scripts/migrate_tenants.py). O filtro antigo era um $or puro,
+      então esse documento vazava para as duas clínicas — era assim que
+      paciente (inclusive inativo) de uma clínica aparecia em outra.
+    - sem nenhum campo de tenant: invisível para todos (quarentena).
     """
     tid = tenant_id(user)
-    scope = {"$or": [{"clinic_id": tid}, {"owner_user_id": tid}]}
+    scope = {"$and": [
+        {"$or": [{"clinic_id": tid}, {"owner_user_id": tid}]},
+        {"$or": [{"clinic_id": tid}, {"clinic_id": {"$exists": False}},
+                 {"clinic_id": None}, {"clinic_id": ""}]},
+        {"$or": [{"owner_user_id": tid}, {"owner_user_id": {"$exists": False}},
+                 {"owner_user_id": None}, {"owner_user_id": ""}]},
+    ]}
     if extra:
         return {"$and": [extra, scope]}
     return scope
 
 def stamp_tenant(doc: dict, user: "User") -> dict:
-    doc.setdefault("clinic_id", tenant_id(user))
-    doc.setdefault("owner_user_id", tenant_id(user))
+    """Carimba o tenant FORÇANDO os dois campos (nunca setdefault).
+
+    Se o payload trouxer clinic_id/owner_user_id de outra clínica, eles são
+    sobrescritos — documento novo nunca nasce inconsistente nem plantado
+    na clínica de outro doutor.
+    """
+    doc["clinic_id"] = tenant_id(user)
+    doc["owner_user_id"] = tenant_id(user)
     return doc
 
 def require_roles(user: "User", *roles: str) -> None:
@@ -325,7 +344,7 @@ async def log_audit_access(
             actor_email = user_or_email.email
             actor_name = getattr(user_or_email, "name", actor_email)
             actor_role_raw = getattr(user_or_email, "role", "doctor")
-            resolved_owner_id = owner_user_id or getattr(user_or_email, "owner_user_id", None) or getattr(user_or_email, "user_id", None)
+            resolved_owner_id = owner_user_id or tenant_id(user_or_email)
         else:
             actor_email = str(user_or_email)
             user_doc = await db.users.find_one({"email": actor_email})
@@ -337,7 +356,20 @@ async def log_audit_access(
 
         target_display = str(target or "")
         if target_display and (target_display.startswith("pat_") or len(target_display) >= 8):
-            pat_doc = await db.patients.find_one({"patient_id": target_display}, {"name": 1})
+            # Nome só dentro do próprio tenant: nunca resolver paciente de
+            # outra clínica para dentro do log desta.
+            pat_query = {"patient_id": target_display}
+            if resolved_owner_id:
+                pat_query = {"$and": [pat_query,
+                    {"$or": [{"clinic_id": resolved_owner_id},
+                             {"owner_user_id": resolved_owner_id}]},
+                    {"$or": [{"clinic_id": resolved_owner_id},
+                             {"clinic_id": {"$exists": False}},
+                             {"clinic_id": None}, {"clinic_id": ""}]},
+                    {"$or": [{"owner_user_id": resolved_owner_id},
+                             {"owner_user_id": {"$exists": False}},
+                             {"owner_user_id": None}, {"owner_user_id": ""}]}]}
+            pat_doc = await db.patients.find_one(pat_query, {"name": 1})
             if pat_doc and pat_doc.get("name"):
                 target_display = pat_doc["name"]
 

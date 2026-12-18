@@ -1,0 +1,44 @@
+f0_mean=145.79
+f0_std=8.30
+f0_min=127.79
+f0_max=160.63
+intensity_mean=77.74
+intensity_min=36.01
+intensity_max=79.02
+f1_0.4-2.1=799.6
+f2_0.4-2.1=1187.9
+f3_0.4-2.1=2430.6
+jitter_pct=0.242
+shimmer_pct=0.844
+hnr=24.72
+t=0 pitch=--undefined-- int=--undefined-- F1=--undefined-- F2=--undefined-- F3=--undefined--
+t=0.1 pitch=--undefined-- int=36.7 F1=944 F2=2091 F3=3045
+t=0.2 pitch=--undefined-- int=36.5 F1=1662 F2=2732 F3=3695
+t=0.3 pitch=--undefined-- int=58.3 F1=833 F2=1653 F3=2291
+t=0.4 pitch=131.6 int=78.4 F1=744 F2=1085 F3=2214
+t=0.5 pitch=133.2 int=78.4 F1=746 F2=1097 F3=2238
+t=0.6 pitch=134.7 int=78.4 F1=749 F2=1110 F3=2261
+t=0.7 pitch=136.3 int=78.4 F1=755 F2=1120 F3=2286
+t=0.8 pitch=137.9 int=78.4 F1=760 F2=1131 F3=2310
+t=0.9 pitch=139.5 int=78.4 F1=767 F2=1142 F3=2335
+t=1.0 pitch=141.1 int=78.4 F1=776 F2=1153 F3=2362
+t=1.1 pitch=142.6 int=78.4 F1=785 F2=1167 F3=2390
+t=1.2 pitch=144.2 int=78.4 F1=790 F2=1177 F3=2412
+t=1.3 pitch=145.8 int=78.4 F1=796 F2=1187 F3=2437
+t=1.4 pitch=147.4 int=78.4 F1=807 F2=1202 F3=2465
+t=1.5 pitch=148.9 int=78.4 F1=814 F2=1215 F3=2491
+t=1.6 pitch=150.5 int=78.4 F1=827 F2=1232 F3=2520
+t=1.7 pitch=152.1 int=78.4 F1=831 F2=1240 F3=2543
+t=1.8 pitch=153.7 int=78.4 F1=845 F2=1260 F3=2573
+t=1.9 pitch=155.3 int=78.4 F1=851 F2=1270 F3=2599
+t=2.0 pitch=156.8 int=78.4 F1=857 F2=1281 F3=2621
+t=2.1 pitch=158.4 int=78.4 F1=865 F2=1294 F3=2647
+t=2.2 pitch=--undefined-- int=67.2 F1=1027 F2=2123 F3=2985
+t=2.3 pitch=--undefined-- int=78.9 F1=1055 F2=2252 F3=3177
+t=2.4 pitch=--undefined-- int=78.8 F1=1095 F2=2182 F3=3205
+t=2.5 pitch=--undefined-- int=76.0 F1=1214 F2=2308 F3=3096
+t=2.6 pitch=150.0 int=78.4 F1=822 F2=1225 F3=2511
+t=2.7 pitch=150.0 int=78.4 F1=823 F2=1227 F3=2511
+t=2.8 pitch=150.0 int=78.4 F1=815 F2=1218 F3=2503
+t=2.9 pitch=150.1 int=62.7 F1=909 F2=1245 F3=2608
+t=3.0 pitch=--undefined-- int=--undefined-- F1=--undefined-- F2=--undefined-- F3=--undefined--

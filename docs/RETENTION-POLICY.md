@@ -54,16 +54,18 @@ Autenticado, restrito ao fonoaudiólogo titular, escopado por clínica e
 
 ## 4. Backup e restauração (responsabilidade do deploy)
 
-O código não faz backup sozinho. Para produção, o responsável pelo deploy
-(Willian) precisa, no mínimo:
+Desde 2026-12-18 o código faz backup criptografado 2x/dia (06:00 e 18:00
+BRT) para bucket offsite, com manifesto de integridade, retenção de 35 dias
++ mensais por 12 meses e restore verificado — ver `docs/BACKUP.md`.
+Para valer em produção, o responsável pelo deploy (Willian) precisa:
 
-1. Backup automático do MongoDB (ex.: snapshots do Atlas ou `mongodump`
-   agendado) com retenção e cópia fora do provedor principal.
-2. Backup do storage de anexos/áudios na mesma cadência.
-3. **Teste de restauração** periódico (restaurar em ambiente isolado e abrir
-   um prontuário) — backup nunca testado não é backup.
-4. Criptografia em repouso e acesso restrito aos backups (contêm dado
-   sensível de saúde; vazamento de backup é incidente LGPD).
+1. Configurar os secrets do workflow (chave de backup guardada também no
+   cofre de senhas, bucket privado, service account restrita).
+2. Versionamento no bucket de storage de anexos/áudios.
+3. **Teste de restauração** mensal (banco de teste + abrir um prontuário)
+   — backup nunca testado não é backup.
+4. Alerta de falha do workflow ligado: backup que falha em silêncio não
+   protege ninguém. Vazamento de backup é incidente LGPD.
 
 ## 5. Plano de saída (exit plan) de uma clínica
 

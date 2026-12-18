@@ -4,6 +4,35 @@ Todas as mudanças relevantes do VoxIntelligence. A versão atual vive no
 arquivo `VERSION` (fonte única; sincronia verificada por
 `scripts/check_version_sync.py`).
 
+## 0.12.1-beta — Isolamento entre clínicas + backup 2x/dia + Voice Lab Praat (2026-12-18)
+
+### Corrigido
+- **Paciente de uma clínica aparecendo em outra (inclusive inativo)**:
+  o filtro de tenant era `$or` puro (clinic_id OU owner_user_id), então
+  documento com os dois campos apontando para clínicas diferentes era
+  visível nas duas. Agora é fail-closed em todas as rotas (lista, ficha,
+  exportação, portal, catálogo, auditoria): registro inconsistente ou sem
+  tenant fica invisível para todas até o reparo
+  (`backend/scripts/migrate_tenants.py`, dry-run com contagens, owner vence,
+  quarentena sem inventar clínica). `stamp_tenant` força os dois campos.
+  Vínculo automático Google só com paciente ativo e único por e-mail.
+
+### Adicionado
+- **Backup criptografado 2x/dia** (06:00/18:00 BRT, GitHub Actions):
+  AES-256-GCM com chave separada, bucket GCS offsite, manifesto SHA-256 sem
+  dado de paciente, retenção 35 dias + mensais 12 meses, restore verificado
+  em banco de teste. Sem chave/offsite em produção, não roda. Runbook e
+  secrets necessários em `docs/BACKUP.md` (prints em
+  `docs/screenshots-tenant-backup-2026-12-18/`).
+- **Voice Lab igual ao Praat**: espectrograma real (antes decorativo),
+  pitch quebra no silêncio/ruído, picos reais da onda, intensidade
+  rotulada 30–100 dB, F1/F2/F3 com cores distintas e pontinhos de
+  formante também no silêncio/ruído (padronizado com o Praat), tempo de
+  fonação calculado. Validado contra o Praat real 7.0.03 em 5 testes
+  (números iguais; provas em `docs/praat-5-testes-2026-12-18/` e
+  `docs/praat-comparison-2026-12-18/`). Aprovado pelo Willian em
+  2026-12-18.
+
 ## 0.12.0-beta — Overhaul de UI: uma identidade só (2026-12-14)
 
 ### Alterado

@@ -1,0 +1,81 @@
+teste,nome,medida,vox,praat,diferenca_vox_menos_praat
+1,Teste 1 — vogal /a/ grave estável,F0 médio (Hz),109.13,109.13,0.0
+1,Teste 1 — vogal /a/ grave estável,F0 desvio-padrão (Hz),2.34,2.34,0.0
+1,Teste 1 — vogal /a/ grave estável,F0 mínimo (Hz),103.74,103.73,0.009999999999990905
+1,Teste 1 — vogal /a/ grave estável,F0 mediana (Hz),109.74,109.74,0.0
+1,Teste 1 — vogal /a/ grave estável,F0 máximo (Hz),113.84,113.85,-0.009999999999990905
+1,Teste 1 — vogal /a/ grave estável,Jitter local (%),0.209,0.209,0.0
+1,Teste 1 — vogal /a/ grave estável,Shimmer local (%),0.954,0.954,0.0
+1,Teste 1 — vogal /a/ grave estável,HNR (dB),28.53,28.54,-0.00999999999999801
+1,Teste 1 — vogal /a/ grave estável,Intensidade média (dB),77.01,77.01,0.0
+1,Teste 1 — vogal /a/ grave estável,Intensidade mínima (dB),35.48,35.48,0.0
+1,Teste 1 — vogal /a/ grave estável,Intensidade máxima (dB),77.99,77.99,0.0
+1,Teste 1 — vogal /a/ grave estável,"F1 médio 0,5–2,0 s (Hz)",678.1164900662252,678.1,0.016490066225173905
+1,Teste 1 — vogal /a/ grave estável,"F2 médio 0,5–2,0 s (Hz)",1671.283178807947,1671.2,0.08317880794697885
+1,Teste 1 — vogal /a/ grave estável,"F3 médio 0,5–2,0 s (Hz)",1902.3149668874173,1902.3,0.014966887417358521
+1,Teste 1 — vogal /a/ grave estável,Tempo de fonação (s),2.28,2.2800000000000002,-4.440892098500626e-16
+1,Teste 1 — vogal /a/ grave estável,Duração (s),3.0,3.0,0.0
+2,Teste 2 — vogal /i/ aguda subindo,F0 médio (Hz),237.43,237.43,0.0
+2,Teste 2 — vogal /i/ aguda subindo,F0 desvio-padrão (Hz),16.2,16.2,0.0
+2,Teste 2 — vogal /i/ aguda subindo,F0 mínimo (Hz),207.55,207.53,0.020000000000010232
+2,Teste 2 — vogal /i/ aguda subindo,F0 mediana (Hz),237.36,237.36,0.0
+2,Teste 2 — vogal /i/ aguda subindo,F0 máximo (Hz),266.75,266.75,0.0
+2,Teste 2 — vogal /i/ aguda subindo,Jitter local (%),0.162,0.162,0.0
+2,Teste 2 — vogal /i/ aguda subindo,Shimmer local (%),0.339,0.339,0.0
+2,Teste 2 — vogal /i/ aguda subindo,HNR (dB),31.53,31.53,0.0
+2,Teste 2 — vogal /i/ aguda subindo,Intensidade média (dB),84.32,84.32,0.0
+2,Teste 2 — vogal /i/ aguda subindo,Intensidade mínima (dB),38.42,38.42,0.0
+2,Teste 2 — vogal /i/ aguda subindo,Intensidade máxima (dB),85.13,85.13,0.0
+2,Teste 2 — vogal /i/ aguda subindo,"F1 médio 0,6–2,4 s (Hz)",467.23790055248617,467.2,0.037900552486178185
+2,Teste 2 — vogal /i/ aguda subindo,"F2 médio 0,6–2,4 s (Hz)",3300.873591160221,3300.7,0.17359116022134913
+2,Teste 2 — vogal /i/ aguda subindo,"F3 médio 0,6–2,4 s (Hz)",3809.6858011049726,3809.5,0.1858011049725974
+2,Teste 2 — vogal /i/ aguda subindo,Tempo de fonação (s),2.51,2.5100000000000002,-4.440892098500626e-16
+2,Teste 2 — vogal /i/ aguda subindo,Duração (s),3.0,3.0,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",F0 médio (Hz),155.76,155.76,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",F0 desvio-padrão (Hz),18.14,18.14,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",F0 mínimo (Hz),128.34,128.34,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",F0 mediana (Hz),155.23,155.23,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",F0 máximo (Hz),184.96,184.96,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Jitter local (%),0.092,0.092,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Shimmer local (%),0.834,0.834,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",HNR (dB),38.79,38.79,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Intensidade média (dB),82.93,82.93,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Intensidade mínima (dB),37.24,37.24,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Intensidade máxima (dB),84.42,84.42,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa","F1 médio 0,5–1,3 s (Hz)",431.48827160493823,433.0,-1.5117283950617662
+3,"Teste 3 — vogal /u/ descendo, com pausa","F2 médio 0,5–1,3 s (Hz)",1328.285061728395,1327.9,0.38506172839493047
+3,"Teste 3 — vogal /u/ descendo, com pausa","F3 médio 0,5–1,3 s (Hz)",2538.43975308642,2538.3,0.13975308641965967
+3,"Teste 3 — vogal /u/ descendo, com pausa",Tempo de fonação (s),2.22,2.22,0.0
+3,"Teste 3 — vogal /u/ descendo, com pausa",Duração (s),3.0,3.0,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),F0 médio (Hz),139.98,139.98,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),F0 desvio-padrão (Hz),2.33,2.33,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),F0 mínimo (Hz),134.53,134.53,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),F0 mediana (Hz),139.98,139.98,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),F0 máximo (Hz),144.86,144.86,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),Jitter local (%),0.935,0.935,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),Shimmer local (%),5.916,5.916,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),HNR (dB),8.09,8.09,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),Intensidade média (dB),77.6,77.6,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),Intensidade mínima (dB),34.63,33.89,0.740000000000002
+4,Teste 4 — vogal /a/ rouca (irregular),Intensidade máxima (dB),79.35,79.36,-0.010000000000005116
+4,Teste 4 — vogal /a/ rouca (irregular),"F1 médio 0,6–2,4 s (Hz)",838.8721546961327,839.0,-0.1278453038672751
+4,Teste 4 — vogal /a/ rouca (irregular),"F2 médio 0,6–2,4 s (Hz)",1983.209502762431,1982.4,0.8095027624308386
+4,Teste 4 — vogal /a/ rouca (irregular),"F3 médio 0,6–2,4 s (Hz)",2542.015303867403,2546.2,-4.184696132596855
+4,Teste 4 — vogal /a/ rouca (irregular),Tempo de fonação (s),2.41,2.41,0.0
+4,Teste 4 — vogal /a/ rouca (irregular),Duração (s),3.0,3.0,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,F0 médio (Hz),188.98,188.98,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,F0 desvio-padrão (Hz),13.71,13.71,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,F0 mínimo (Hz),166.05,166.05,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,F0 mediana (Hz),185.58,185.58,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,F0 máximo (Hz),212.99,212.99,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Jitter local (%),0.16,0.16,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Shimmer local (%),1.267,1.267,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,HNR (dB),28.48,28.48,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Intensidade média (dB),78.88,78.88,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Intensidade mínima (dB),31.29,31.26,0.029999999999997584
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Intensidade máxima (dB),82.46,82.46,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,"F1 médio 0,3–0,8 s (Hz)",799.4329268292682,799.3,0.13292682926828547
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,"F2 médio 0,3–0,8 s (Hz)",1174.3343902439024,1174.3,0.03439024390240775
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,"F3 médio 0,3–0,8 s (Hz)",2351.0899999999997,2351.0,0.08999999999969077
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Tempo de fonação (s),1.93,1.93,0.0
+5,Teste 5 — sílabas /a/–/i/–/u/ com fricativa,Duração (s),3.0,3.0,0.0

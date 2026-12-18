@@ -1,3 +1,4 @@
+import base64
 import os
 import io
 import re
@@ -344,7 +345,11 @@ async def google_oauth_callback(code: Optional[str] = None, state: Optional[str]
     name = profile.get("name") or claims.get("name") or email
     picture = profile.get("picture") or claims.get("picture")
     existing = await db.users.find_one({"email": email_query(email)}, {"_id": 0})
-    matching_patient = await db.patients.find_one({"email": email_query(email)}, {"_id": 0})
+    # Mesmo e-mail pode ser paciente em várias clínicas: vínculo automático
+    # só quando é único e ativo; ambíguo/inativo exige convite da clínica.
+    _matches = await db.patients.find({"email": email_query(email)}, {"_id": 0}).to_list(10)
+    _active = [m for m in _matches if m.get("status", "active") == "active"]
+    matching_patient = _active[0] if len(_active) == 1 else None
 
     # Convite do portal (?next=/portal/join?token=...) também autoriza o acesso,
     # desde que válido e emitido para este e-mail.
@@ -850,7 +855,11 @@ async def link_patient(payload: dict, user: User = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Invalid or used invite")
     if inv.get("email") and user.email and inv["email"].strip().lower() != user.email.strip().lower():
         raise HTTPException(status_code=403, detail="Convite emitido para outro e-mail.")
-    await db.patients.update_one({"patient_id": inv["patient_id"]}, {"$set": {"linked_user_id": user.user_id}})
+    _inv_tenant = inv.get("clinic_id") or inv.get("owner_user_id")
+    await db.patients.update_one(
+        {"patient_id": inv["patient_id"],
+         "$or": [{"clinic_id": _inv_tenant}, {"owner_user_id": _inv_tenant}]},
+        {"$set": {"linked_user_id": user.user_id}})
     await db.users.update_one({"user_id": user.user_id}, {"$set": {
         "role": "patient", "patient_id": inv["patient_id"],
         "clinic_id": inv.get("clinic_id") or inv.get("owner_user_id"),
@@ -1495,7 +1504,7 @@ async def dashboard_stats(user: User = Depends(get_current_user)):
 async def get_patient_portal_dashboard(user: User = Depends(get_current_user)):
     require_roles(user, "patient")
     patient_record = await db.patients.find_one(
-        {"linked_user_id": user.user_id}, {"_id": 0})
+        tenant_filter(user, {"linked_user_id": user.user_id}), {"_id": 0})
     if not patient_record:
         raise HTTPException(status_code=404, detail="Paciente não vinculado a esta conta.")
     pid = patient_record["patient_id"]
@@ -1536,7 +1545,7 @@ async def get_patient_portal_dashboard(user: User = Depends(get_current_user)):
 @api_router.post("/portal/activities/complete")
 async def complete_patient_activity(payload: dict, user: User = Depends(get_current_user)):
     require_roles(user, "patient")
-    pat = await db.patients.find_one({"linked_user_id": user.user_id}, {"patient_id": 1})
+    pat = await db.patients.find_one(tenant_filter(user, {"linked_user_id": user.user_id}), {"patient_id": 1})
     if not pat:
         raise HTTPException(status_code=404, detail="Paciente não vinculado.")
     act_id = payload.get("activity_id") or payload.get("id")
@@ -1564,7 +1573,7 @@ async def complete_patient_activity(payload: dict, user: User = Depends(get_curr
 @api_router.post("/portal/diaries/submit")
 async def submit_patient_diary(payload: dict, user: User = Depends(get_current_user)):
     require_roles(user, "patient")
-    pat = await db.patients.find_one({"linked_user_id": user.user_id}, {"patient_id": 1})
+    pat = await db.patients.find_one(tenant_filter(user, {"linked_user_id": user.user_id}), {"patient_id": 1})
     if not pat:
         raise HTTPException(status_code=404, detail="Paciente não vinculado.")
     await db.patient_records.insert_one({
@@ -1739,10 +1748,17 @@ def analyze_audio(file_path: str):
         "f0_mean_hz": 0.0, "f0_std_hz": 0.0,
         "jitter_local_pct": 0.0, "shimmer_local_pct": 0.0,
         "hnr_db": 0.0, "intensity_db": 0.0, "cpp_db": None,  # CPP não medido (sem Praat CPPS aqui)
+        "f0_min_hz": 0.0, "f0_max_hz": 0.0, "f0_median_hz": 0.0,
         "pitch_timeline": {"time": [], "freq": []},
         "intensity_timeline": {"time": [], "db": []},
         "formants_timeline": {"time": [], "f1": [], "f2": [], "f3": []},
-        "wave_timeline": []
+        "wave_timeline": [],
+        # Envelope min/max por coluna (picos reais, sem aliasing de amostragem)
+        "wave_envelope": {"min": [], "max": [], "peak": 0.0},
+        # Espectrograma REAL do Praat (grade dB normalizada 0-255), banda estreita/larga
+        "spectrogram": {"max_freq_hz": 5000, "db_range": 70, "bands": {}},
+        "analysis_params": {"pitch_floor_hz": 75, "pitch_ceiling_hz": 500,
+                            "formant_max_hz": 5500, "spectrogram_max_freq_hz": 5000},
     }
     if not os.path.exists(clean_path):
         return metrics
@@ -1780,13 +1796,67 @@ def analyze_audio(file_path: str):
         except:
             pass
 
+        # Tempo de fonação + F0 min/max/mediana (antes phonation_time ficava 0.0)
         try:
-            raw_wave = sound.values[0]
-            max_amp = np.max(np.abs(raw_wave))
+            pv = pitch.selected_array['frequency'].astype(float)
+            voiced = pv[pv > 0]
+            xs_pitch = pitch.xs()
+            frame_step = float(xs_pitch[1] - xs_pitch[0]) if len(xs_pitch) > 1 else 0.01
+            metrics["phonation_time_sec"] = round(float(voiced.size * frame_step), 2)
+            if voiced.size:
+                metrics["f0_min_hz"] = round(float(voiced.min()), 2)
+                metrics["f0_max_hz"] = round(float(voiced.max()), 2)
+                metrics["f0_median_hz"] = round(float(np.median(voiced)), 2)
+        except Exception:
+            pass
+
+        # Espectrograma real (Praat): estreita=janela 30ms (harmônicos),
+        # larga=janela 5ms (pulsos glóticos). Grade dB com faixa dinâmica de
+        # 70 dB (padrão visual do Praat), max-pool p/ <=600 colunas x <=128 linhas.
+        for band, window in (("estreita", 0.03), ("larga", 0.005)):
+            try:
+                spec = sound.to_spectrogram(window_length=window, maximum_frequency=5000,
+                                            time_step=max(0.002, duration / 480.0),
+                                            frequency_step=20)
+                db = 10 * np.log10(np.asarray(spec.values, dtype=float) + 1e-12)
+                rows, cols = db.shape
+                r_pool = max(1, int(np.ceil(rows / 96)))
+                c_pool = max(1, int(np.ceil(cols / 480)))
+                pr, pc = rows // r_pool * r_pool, cols // c_pool * c_pool
+                pooled = db[:pr, :pc].reshape(pr // r_pool, r_pool, pc // c_pool, c_pool).max(axis=(1, 3))
+                db_max = float(pooled.max()) if pooled.size else 0.0
+                norm = np.clip((pooled - (db_max - 70.0)) / 70.0, 0, 1)
+                metrics["spectrogram"]["bands"][band] = {
+                    "window_sec": window,
+                    "rows": int(pooled.shape[0]), "cols": int(pooled.shape[1]),
+                    "db_max": round(db_max, 2),
+                    # linha 0 = frequência mais baixa (como no Praat);
+                    # bytes 0-255 em base64 (payload enxuto)
+                    "values_b64": base64.b64encode(
+                        (norm * 255).astype(np.uint8).tobytes()).decode("ascii"),
+                }
+            except Exception as e_spec:
+                print(f"[Aviso] Espectrograma {band} falhou: {e_spec}")
+
+        try:
+            raw_wave = sound.values[0].astype(float)
+            max_amp = float(np.max(np.abs(raw_wave))) if raw_wave.size else 0.0
+            metrics["wave_envelope"]["peak"] = round(max_amp, 4)
             if max_amp > 0:
                 raw_wave = raw_wave / max_amp
-            step_wave = max(1, len(raw_wave) // 1000)
-            metrics["wave_timeline"] = [round(float(x), 4) for x in raw_wave[::step_wave]]
+            # Envelope min/max por coluna: preserva os picos reais.
+            # (Antes: 1 amostra a cada N perdia picos — aliasing.)
+            n_cols = min(1000, raw_wave.size)
+            if n_cols:
+                edges = np.linspace(0, raw_wave.size, n_cols + 1).astype(int)
+                mins, maxs = [], []
+                for i in range(n_cols):
+                    seg = raw_wave[edges[i]:max(edges[i] + 1, edges[i + 1])]
+                    mins.append(round(float(seg.min()), 4))
+                    maxs.append(round(float(seg.max()), 4))
+                metrics["wave_envelope"]["min"] = mins
+                metrics["wave_envelope"]["max"] = maxs
+                metrics["wave_timeline"] = maxs
 
             for t_val, f_val in zip(pitch.xs(), pitch.selected_array['frequency']):
                 if f_val > 0:
@@ -1798,18 +1868,21 @@ def analyze_audio(file_path: str):
                     metrics["intensity_timeline"]["time"].append(round(float(t_val), 3))
                     metrics["intensity_timeline"]["db"].append(round(float(i_val), 2))
 
+            # Formantes em TODA a duração, como no Praat: nos trechos de
+            # silêncio/ruído/não-vozeados o Burg devolve valores espalhados
+            # (os "pontinhos" do Praat). Não filtrar por pitch>0 — a
+            # padronização com o Praat evita confundir a fonoaudióloga.
+            # (Pitch continua indefinido/ausente nesses trechos, igual ao Praat.)
             step = 0.01
             t = 0
             while t < duration:
-                f0_check = pitch.get_value_at_time(t)
-                if not np.isnan(f0_check) and f0_check > 0:
-                    f1 = call(formants, "Get value at time", 1, t, "Hertz", "Linear")
-                    f2 = call(formants, "Get value at time", 2, t, "Hertz", "Linear")
-                    f3 = call(formants, "Get value at time", 3, t, "Hertz", "Linear")
-                    metrics["formants_timeline"]["time"].append(round(t, 3))
-                    metrics["formants_timeline"]["f1"].append(round(f1, 2) if not np.isnan(f1) else 0)
-                    metrics["formants_timeline"]["f2"].append(round(f2, 2) if not np.isnan(f2) else 0)
-                    metrics["formants_timeline"]["f3"].append(round(f3, 2) if not np.isnan(f3) else 0)
+                f1 = call(formants, "Get value at time", 1, t, "Hertz", "Linear")
+                f2 = call(formants, "Get value at time", 2, t, "Hertz", "Linear")
+                f3 = call(formants, "Get value at time", 3, t, "Hertz", "Linear")
+                metrics["formants_timeline"]["time"].append(round(t, 3))
+                metrics["formants_timeline"]["f1"].append(round(f1, 2) if not np.isnan(f1) else 0)
+                metrics["formants_timeline"]["f2"].append(round(f2, 2) if not np.isnan(f2) else 0)
+                metrics["formants_timeline"]["f3"].append(round(f3, 2) if not np.isnan(f3) else 0)
                 t += step
         except Exception as e_mat:
             print(f"[Aviso] Falha ao extrair matriz gráfica: {e_mat}")
@@ -2007,9 +2080,12 @@ KNOWN_CHALLENGE_TYPES = {
 @api_router.get("/voice/challenges/catalog")
 async def voice_challenges_catalog(user: User = Depends(get_current_user)):
     require_permission(user, "clinical")
-    catalog = await db.challenges.find(
-        {"$or": [{"clinic_id": tenant_id(user)}, {"clinic_id": {"$exists": False}}]}
-    ).to_list(length=100)
+    catalog = await db.challenges.find({"$and": [
+        {"$or": [{"clinic_id": tenant_id(user)},
+                 {"clinic_id": {"$exists": False}}, {"clinic_id": None}]},
+        {"$or": [{"owner_user_id": tenant_id(user)},
+                 {"owner_user_id": {"$exists": False}}, {"owner_user_id": None}]},
+    ]}).to_list(length=100)
     for c in catalog:
         c["_id"] = str(c["_id"])
     return catalog

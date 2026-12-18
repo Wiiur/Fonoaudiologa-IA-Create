@@ -177,6 +177,40 @@ function Recorder({ onReady }) {
 }
 
 // ============================================================================
+
+// Espectrograma REAL do Praat (grade dB vinda do backend). Linha 0 = 0 Hz.
+function SpectrogramCanvas({ band, className }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || !band?.values_b64) return;
+    const rows = band.rows, cols = band.cols;
+    const raw = atob(band.values_b64);
+    const values = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) values[i] = raw.charCodeAt(i);
+    canvas.width = cols; canvas.height = rows;
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(cols, rows);
+    for (let r = 0; r < rows; r++) {
+      const y = rows - 1 - r; // 0 Hz embaixo, como no Praat
+      for (let c = 0; c < cols; c++) {
+        const v = 255 - values[r * cols + c]; // energia alta = preto
+        const i = (y * cols + c) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [band]);
+  if (!band?.values_b64) return (
+    <div className={`flex items-center justify-center text-sm text-ink-soft ${className || ""}`}>
+      Espectrograma indisponível nesta análise antiga — reenvie o áudio para gerar.
+    </div>
+  );
+  return <canvas ref={ref} className={className} style={{ imageRendering: "auto" }}
+    role="img" aria-label="Espectrograma do Praat, 0 a 5000 Hz" />;
+}
+
 // 3. COMPONENTE PRINCIPAL: VOICELAB
 // ============================================================================
 export default function VoiceLab() {
@@ -286,152 +320,79 @@ export default function VoiceLab() {
     toast.success("Análise removida");
   };
 
-useEffect(() => {
-  if (viewMode !== "scientific" || !secureAudioUrl) return;
-  const audioEl = document.getElementById("lab-audio-player");
-  const canvas = document.getElementById("spectro-canvas");
-  if (!audioEl || !canvas) return;
-
-  const ctx = canvas.getContext("2d");
-  if (!window._audioNodesMap) window._audioNodesMap = new WeakMap();
-
-  let nodeData = window._audioNodesMap.get(audioEl);
-  if (!nodeData) {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const audioCtx = new AudioCtx();
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 512;
-    const source = audioCtx.createMediaElementSource(audioEl);
-    source.connect(analyser);
-    analyser.connect(audioCtx.destination);
-    nodeData = { audioCtx, analyser };
-    window._audioNodesMap.set(audioEl, nodeData);
-  }
-
-  const { analyser } = nodeData;
-  const bufferLength = analyser.frequencyBinCount;
-  const dataArray = new Uint8Array(bufferLength);
-  let animationId;
-
-  const draw = () => {
-    animationId = requestAnimationFrame(draw);
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
-    analyser.getByteFrequencyData(dataArray);
-    ctx.fillStyle = "#173F35";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const barWidth = (canvas.width / bufferLength) * 2.5;
-    let x = 0;
-    for (let i = 0; i < bufferLength; i++) {
-      const barHeight = (dataArray[i] / 255) * canvas.height;
-      // barras em sálvia→ocre sobre o palco tinta (identidade, sem azul)
-      const t = i / bufferLength;
-      const r = Math.round(220 + (233 - 220) * t);
-      const g = Math.round(232 + (161 - 232) * t);
-      const b = Math.round(225 + (59 - 225) * t);
-      ctx.fillStyle = `rgba(${r},${g},${b},${0.35 + 0.65 * (dataArray[i] / 255)})`;
-      ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
-      x += barWidth + 1;
-    }
-  };
-  draw();
-  return () => cancelAnimationFrame(animationId);
-}, [viewMode, secureAudioUrl]);
-
 // ============================================================================
   // RENDERIZADOR CLÍNICO DE ALTA FIDELIDADE (MATEMÁTICA CORRIGIDA E AUTO-ZOOM)
   // ============================================================================
   const praatData = useMemo(() => {
-    const pTimeline = current?.metrics?.pitch_timeline;
-    const iTimeline = current?.metrics?.intensity_timeline;
-    const fTimeline = current?.metrics?.formants_timeline; 
-    const wTimeline = current?.metrics?.wave_timeline; // A onda real que veio do Python!
-    const duration = current?.metrics?.duration_sec || 3;
+    const m = current?.metrics || {};
+    const pTimeline = m.pitch_timeline;
+    const iTimeline = m.intensity_timeline;
+    const fTimeline = m.formants_timeline;
+    const envelope = m.wave_envelope;
+    const duration = m.duration_sec || 3;
 
-    let pitchPath = [];
-    let intensityPath = [];
-    let formantsDots = [];
-    let waveLines = []; // Array de linhas individuais
-
-    // 1. ONDA ACÚSTICA REAL (COM AUTO-ZOOM DO FRONTEND)
-    if (wTimeline && wTimeline.length > 0) {
-      // Passo A: Descobrir o pico máximo para o Auto-Zoom
-      let maxAmp = 0.0001; 
-      for (let i = 0; i < wTimeline.length; i++) {
-        const absVal = Math.abs(wTimeline[i]);
-        if (absVal > maxAmp) maxAmp = absVal;
-      }
-      
-      // Passo B: Fator de escala (Força a onda a bater no teto e no chão: 48%)
-      const scaleFactor = 48 / maxAmp;
-      
-      // Passo C: Gerar as linhas com ~1000 pontos para preenchimento perfeito
-      const step = Math.max(1, Math.floor(wTimeline.length / 1000)); 
-      
-      for (let i = 0; i < wTimeline.length; i += step) {
-        const x = (i / wTimeline.length) * 100;
-        
-        // Multiplica o valor original pelo fator de escala do Auto-Zoom
-        const amp = Math.min(48, Math.abs(wTimeline[i]) * scaleFactor); 
-        
-        // Em vez de desenhar um caminho contínuo, guardamos as coordenadas de cada "risco" vertical
-        if (amp > 0.2) { // Só desenha o risco se houver amplitude visível
-           waveLines.push({ x: x, y1: 50 - amp, y2: 50 + amp });
-        }
-      }
+    // 1. ONDA: envelope min/max real por coluna (picos preservados).
+    //    Escala fixa -1..1 (normalizado pelo pico, exibido no rótulo).
+    let waveLines = [];
+    if (envelope?.min?.length) {
+      const n = envelope.min.length;
+      waveLines = envelope.min.map((mn, i) => ({
+        x: ((i + 0.5) / n) * 100,
+        y1: 50 - envelope.max[i] * 48,
+        y2: 50 - mn * 48,
+      }));
     }
 
-    // 2. LINHA AZUL (PITCH F0) - Filtrando silêncios para a linha não colar no chão
-    if (pTimeline && pTimeline.time && pTimeline.time.length > 0) {
+    // 2. PITCH: segmentos separados — a linha NÃO atravessa silêncio/não-vozeado
+    //    (no Praat o pitch é indefinido nesses trechos).
+    const pitchSegments = [];
+    if (pTimeline?.time?.length) {
+      let seg = [], prevT = null;
       for (let i = 0; i < pTimeline.time.length; i++) {
-        const t = pTimeline.time[i];
-        const freq = pTimeline.freq[i];
-        
-        if (freq > 75) { // Só desenha onde realmente tem voz
-          const x = (t / duration) * 100;
-          // Escala: 75Hz (base=100) a 500Hz (topo=0)
-          const normalizedFreq = Math.min(500, Math.max(75, freq));
-          const y = 100 - ((normalizedFreq - 75) / 425) * 100;
-          pitchPath.push(`${x},${y}`);
+        const t = pTimeline.time[i], freq = pTimeline.freq[i];
+        if (!(freq > 0)) continue;
+        if (prevT !== null && t - prevT > 0.03 && seg.length) { pitchSegments.push(seg.join(' ')); seg = []; }
+        const x = (t / duration) * 100;
+        const nf = Math.min(500, Math.max(75, freq));
+        const y = 100 - ((nf - 75) / 425) * 100; // escala 75-500 Hz (parâmetros da análise)
+        seg.push(`${x},${y}`);
+        prevT = t;
+      }
+      if (seg.length) pitchSegments.push(seg.join(' '));
+    }
+
+    // 3. INTENSIDADE: escala fixa 30-100 dB (silêncio ~36 dB aparece no fundo,
+    //    sem ser achatado num piso falso de 50 dB).
+    let intensityPath = [];
+    if (iTimeline?.time?.length) {
+      for (let i = 0; i < iTimeline.time.length; i++) {
+        const x = (iTimeline.time[i] / duration) * 100;
+        const db = Math.min(100, Math.max(30, iTimeline.db[i]));
+        intensityPath.push(`${x},${100 - ((db - 30) / 70) * 100}`);
+      }
+    }
+
+    // 4. FORMANTES F1/F2/F3 com cores distintas, escala 0-5000 Hz.
+    //    Pontinhos em toda a duração (silêncio/ruído inclusive), igual ao Praat.
+    const formantsDots = [];
+    if (fTimeline?.time?.length) {
+      const kinds = [["f1", "#C7512F"], ["f2", "#2E7D32"], ["f3", "#6A1B9A"]];
+      for (let i = 0; i < fTimeline.time.length; i++) {
+        const x = (fTimeline.time[i] / duration) * 100;
+        for (const [key, color] of kinds) {
+          const v = fTimeline[key][i];
+          if (v > 0) formantsDots.push({ cx: x, cy: 100 - (Math.min(5000, v) / 5000) * 100, color, kind: key.toUpperCase() });
         }
       }
     }
 
-    // 3. LINHA AMARELA (INTENSIDADE)
-    if (iTimeline && iTimeline.time && iTimeline.time.length > 0) {
-      for (let i = 0; i < iTimeline.time.length; i++) {
-        const t = iTimeline.time[i];
-        const db = iTimeline.db[i];
-        const x = (t / duration) * 100;
-        
-        const normalizedDb = Math.min(100, Math.max(50, db));
-        const y = 100 - ((normalizedDb - 50) / 50) * 100;
-        intensityPath.push(`${x},${y}`);
-      }
-    }
-
-    // 4. FORMANTES (PONTOS CIRÚRGICOS)
-    if (fTimeline && fTimeline.time && fTimeline.time.length > 0) {
-      for (let i = 0; i < fTimeline.time.length; i++) {
-        const t = fTimeline.time[i];
-        const x = (t / duration) * 100;
-        
-        if (fTimeline.f1[i] > 0) formantsDots.push({ cx: x, cy: 100 - (Math.min(5000, fTimeline.f1[i]) / 5000) * 100 });
-        if (fTimeline.f2[i] > 0) formantsDots.push({ cx: x, cy: 100 - (Math.min(5000, fTimeline.f2[i]) / 5000) * 100 });
-        if (fTimeline.f3[i] > 0) formantsDots.push({ cx: x, cy: 100 - (Math.min(5000, fTimeline.f3[i]) / 5000) * 100 });
-      }
-    }
-
-    // Fallbacks
-    if (pitchPath.length === 0) pitchPath = ["0,50", "100,50"];
-    if (intensityPath.length === 0) intensityPath = ["0,50", "100,50"];
-
-    return { 
-      pitch: pitchPath.join(' '), 
-      intensity: intensityPath.join(' '), 
-      wave: waveLines, 
-      formants: formantsDots
+    return {
+      pitchSegments,
+      intensity: intensityPath.join(' '),
+      wave: waveLines,
+      wavePeak: envelope?.peak || 0,
+      formants: formantsDots,
+      spectrogram: m.spectrogram?.bands || {},
     };
   }, [current?.metrics]);
 
@@ -758,21 +719,21 @@ useEffect(() => {
                          </div>
                        </div>
 
-                       <div className="relative w-full h-[300px] bg-ink rounded-xl border border-white/15 overflow-hidden flex flex-col justify-center items-center">
-                         <span className="absolute top-4 left-4 text-xs text-sage font-mono font-semibold z-20 pointer-events-none">0 Hz</span>
-                         <span className="absolute top-4 right-4 text-xs text-sage font-mono font-semibold z-20 pointer-events-none">{(current.metrics?.duration_sec || 3).toFixed(2)}s</span>
-                         <span className="absolute bottom-4 left-4 text-xs text-sage font-mono font-semibold z-20 pointer-events-none">22.05 kHz</span>
-                         
-                         <canvas id="spectro-canvas" className="absolute top-0 left-0 w-full h-full z-10 opacity-90"></canvas>
-
-                         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center space-y-2 z-30 pointer-events-none">
-                           <Play size={28} className="mx-auto text-ochre" aria-hidden="true" />
-                           <p className="text-sage text-sm font-medium">Toque o áudio acima para ver o espectrograma</p>
-                         </div>
-
-                         {spectroConfig.showF0 && <div className="absolute w-full h-0.5 bg-ochre/80 left-0 bottom-[30%] z-20 pointer-events-none"></div>}
-                         {spectroConfig.showFormants && <div className="absolute w-full h-1 bg-coral/60 left-0 bottom-[50%] z-20 pointer-events-none"></div>}
+                       <div className="relative w-full h-[300px] bg-white rounded-xl border border-white/15 overflow-hidden">
+                         <span className="absolute top-2 left-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">5000 Hz</span>
+                         <span className="absolute bottom-2 left-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">0 Hz</span>
+                         <span className="absolute bottom-2 right-2 text-xs text-ink font-mono font-semibold z-20 pointer-events-none bg-white/80 px-1 rounded">{(current.metrics?.duration_sec || 3).toFixed(2)}s</span>
+                         <SpectrogramCanvas band={praatData.spectrogram[spectroConfig.band]} className="absolute inset-0 w-full h-full" />
+                         <svg className="absolute inset-0 w-full h-full z-10 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                           {spectroConfig.showFormants && praatData.formants.map((f, i) => (
+                             <circle key={i} cx={f.cx} cy={f.cy} r="0.35" fill={f.color} opacity="0.9" />
+                           ))}
+                           {spectroConfig.showF0 && praatData.pitchSegments.map((seg, i) => (
+                             <polyline key={i} points={seg} fill="none" stroke="#2E5E8C" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
+                           ))}
+                         </svg>
                        </div>
+                       <p className="text-xs text-sage mt-2">Espectrograma real do Praat (0–5000 Hz, faixa dinâmica 70 dB). Banda estreita = janela 30 ms (harmônicos); larga = 5 ms (pulsos glóticos). Pitch em azul (75–500 Hz), formantes F1/F2/F3 em cores. Como no Praat, os pontinhos de formante também aparecem espalhados no silêncio/ruído — interprete só o trecho vozeado.</p>
                     </div>
                   </div>
 
@@ -836,8 +797,8 @@ useEffect(() => {
                       {/* 1. Oscilograma (Topo Branco - Método de Linhas Verticais Densas) */}
                       <div className="h-[140px] w-full border-b border-line relative flex items-center bg-white overflow-hidden">
                         {/* Escalas Y */}
-                        <span className="absolute left-1 top-1 text-xs text-ink z-10">0.0500</span>
-                        <span className="absolute left-1 bottom-1 text-xs text-ink z-10">-0.0500</span>
+                        <span className="absolute left-1 top-1 text-xs text-ink z-10 bg-white/80 px-1 rounded">+{praatData.wavePeak.toFixed(3)}</span>
+                        <span className="absolute left-1 bottom-1 text-xs text-ink z-10 bg-white/80 px-1 rounded">-{praatData.wavePeak.toFixed(3)}</span>
                         
                         {/* Renderização em massa dos riscos verticais */}
                         <svg className="w-full h-full opacity-90" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -863,16 +824,7 @@ useEffect(() => {
                       {/* 2. Espectrograma + Curvas (Fundo Cinza) */}
                       <div className="h-[280px] w-full relative bg-mist overflow-hidden">
                         
-                        {/* Filtro de Chiado (Ruído do Espectrograma) */}
-                        <svg className="absolute inset-0 w-full h-full opacity-30" preserveAspectRatio="none">
-                          <defs>
-                            <filter id="praat-noise" x="0" y="0" width="100%" height="100%">
-                              <feTurbulence type="fractalNoise" baseFrequency="0.1 0.8" numOctaves="3" result="noise" />
-                              <feColorMatrix type="matrix" values="0 0 0 0 0   0 0 0 0 0   0 0 0 0 0  0 0 0 0.4 0" />
-                            </filter>
-                          </defs>
-                          <rect width="100%" height="100%" filter="url(#praat-noise)" />
-                        </svg>
+                        <SpectrogramCanvas band={praatData.spectrogram.estreita} className="absolute inset-0 w-full h-full" />
 
                         {/* Textos de Escala (Idênticos ao Praat original) */}
                         <span className="absolute left-1 top-1 text-xs text-ink z-10 bg-white/80 px-1 rounded">5000 Hz</span>
@@ -882,14 +834,14 @@ useEffect(() => {
                         <span className="absolute right-1 bottom-1 text-xs text-[#2E5E8C] font-bold z-10 bg-white/80 px-1 rounded">75 Hz</span>
                         
                         <span className="absolute right-12 top-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">100 dB</span>
-                        <span className="absolute right-12 bottom-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">50 dB</span>
+                        <span className="absolute right-12 bottom-1 text-xs text-[#8A5A12] font-bold z-10 bg-white/80 px-1 rounded">30 dB</span>
 
                         {/* OVERLAY CLÍNICO DE ALTA PRECISÃO */}
                         <svg className="w-full h-full absolute inset-0 drop-shadow-sm" viewBox="0 0 100 100" preserveAspectRatio="none">
                           
                           {/* Formantes com raio cirúrgico */}
                           {praatData.formants.map((f, i) => (
-                            <circle key={i} cx={f.cx} cy={f.cy} r="0.3" fill="#C7512F" opacity="0.85" />
+                            <circle key={i} cx={f.cx} cy={f.cy} r="0.3" fill={f.color} opacity="0.85" />
                           ))}
 
                           {/* Intensidade (Amarelo) */}
@@ -902,19 +854,12 @@ useEffect(() => {
                             strokeLinecap="round" 
                           />
                           
-                          {/* Pitch F0 (Azul) */}
-                          <polyline 
-                            points={praatData.pitch} 
-                            fill="none" 
-                            stroke="#2E5E8C" 
-                            strokeWidth="1.5" 
-                            strokeLinejoin="round" 
-                            strokeLinecap="round" 
-                          />
+                          {/* Pitch F0 (Azul) — segmentos, sem atravessar silêncio */}
+                          {praatData.pitchSegments.map((seg, i) => (
+                            <polyline key={i} points={seg} fill="none" stroke="#2E5E8C" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+                          ))}
                         </svg>
 
-                        {/* Linha de Tempo Vertical (Cursor Simulado no centro) */}
-                        <div className="absolute top-0 bottom-0 left-[50%] w-px bg-coral/70 z-10"></div>
                       </div>
                       
                       {/* Barra de Status Clássica do Praat */}

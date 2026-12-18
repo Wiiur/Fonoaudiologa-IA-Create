@@ -86,7 +86,11 @@ def test_tenant_filter_scopes():
     u = User(user_id="doc1", email="a@a.com", name="A", clinic_id="clinic1")
     f = tenant_filter(u, {"patient_id": "p1"})
     assert f["$and"][0] == {"patient_id": "p1"}
-    assert {"clinic_id": "clinic1"} in f["$and"][1]["$or"]
+    # fail-closed: pelo menos um campo do tenant E nenhum campo de outro
+    scope = f["$and"][1]["$and"]
+    assert {"clinic_id": "clinic1"} in scope[0]["$or"]
+    assert {"clinic_id": {"$exists": False}} in scope[1]["$or"]
+    assert {"owner_user_id": {"$exists": False}} in scope[2]["$or"]
 
 def test_qvv_scores_bounds():
     assert qvv_scores({f"q{i}": 1 for i in range(1, 11)})["total"] == 100
