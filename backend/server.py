@@ -59,6 +59,8 @@ from google_oauth import (
 import secrets as _secrets
 from urllib.parse import urlparse as _urlparse, parse_qs as _parse_qs
 from calculations import qvv_scores, evolution as calc_evolution_fn
+from copilot_guardrails import COPILOT_SYSTEM, REFUSAL, EMERGENCY_NOTICE, check_request, external_ai_enabled, age_band
+from ai_providers import ai_complete, provider_chain
 from patient_ficha import normalize_patient_write, patient_view, derived_age
 
 # ==========================================
@@ -1293,36 +1295,24 @@ async def voice_report(analysis_id: str, user: User = Depends(get_current_user))
     pat = await verify_patient_ownership(doc["patient_id"], user)
 
     prompt = build_clinical_prompt(patient_view(pat), doc.get("metrics") or {}, doc.get("notes") or "")
+    if not external_ai_enabled():
+        prompt = ""  # fail-closed LGPD: sem DPA/opt-in, nada sai p/ IA externa
 
     async def event_gen():
         full_report = ""
-        try:
-            if GEMINI_API_KEY:
-                client_gemini = AsyncOpenAI(api_key=GEMINI_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
-                resp = await client_gemini.chat.completions.create(
-                    model="gemini-2.0-flash",
-                    messages=[
-                        {"role": "system", "content": "Você é um fonoaudiólogo especialista em voz e acústica forense/clínica (Praat). Gere pareceres baseados em evidências com referências clicáveis."},
-                        {"role": "user", "content": prompt}
-                    ],
-                    stream=True
-                )
-                async for chunk in resp:
-                    text = chunk.choices[0].delta.content or ""
-                    if text:
-                        full_report += text
-                        yield f"data: {json.dumps({'delta': text})}\n\n"
-            else:
-                raise ValueError("Sem GEMINI_API_KEY")
-        except Exception:
+        result = await ai_complete(COPILOT_SYSTEM, prompt) if prompt else None
+        if result:
+            full_report = result[0]
+            yield f"data: {json.dumps({'delta': full_report})}\n\n"
+        else:
             fallback = (
-                f"### Parecer Acústico Instrumental\n\n"
+                f"### Registro Acústico Descritivo (sem IA externa)\n\n"
                 f"**Paciente:** {pat.get('name')} | **Tarefa:** {doc.get('task')}\n\n"
                 f"* **Frequência Fundamental (F0):** {doc.get('metrics', {}).get('f0_mean_hz', 0)} Hz\n"
                 f"* **Jitter (Local):** {doc.get('metrics', {}).get('jitter_local_pct', 0)}% (Referência: < 1.04%)\n"
                 f"* **Shimmer (Local):** {doc.get('metrics', {}).get('shimmer_local_pct', 0)}% (Referência: < 3.81%)\n"
                 f"* **HNR:** {doc.get('metrics', {}).get('hnr_db', 0)} dB (Referência: > 20 dB)\n\n"
-                f"**Hipótese Funcional:** Sugere-se correlação com achados perceptivo-auditivos (CAPE-V) e videolaringoscópicos ([Behlau, 2001](https://scholar.google.com/scholar?q=Behlau+2001+voz))."
+                f"**Registro descritivo:** medidas instrumentais acima, sem interpretação diagnóstica ou conduta. Avaliação, diagnóstico e conduta são do profissional responsável."
             )
             full_report = fallback
             yield f"data: {json.dumps({'delta': fallback})}\n\n"
@@ -1606,15 +1596,20 @@ class CopilotRequest(BaseModel):
 class AnalyticsRequest(BaseModel):
     patient_id: str
 
-COPILOT_SYSTEM = """
-Você é a VoxIntelligence — Um Copiloto de Inteligência Artificial Especializado em Fonoaudiologia.
-Seu papel é auxiliar o fonoaudiólogo com análises, resumos e insights baseados em dados.
-Você é um assistente, não um médico. Nunca emita diagnósticos estruturais definitivos.
-"""
+# COPILOT_SYSTEM: ver copilot_guardrails.py (escopo documental/educacional)
 
 @api_router.post("/copilot/chat")
 async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current_user)):
     require_permission(user, "clinical")
+    verdict = check_request(payload.message)
+    if not verdict["allowed"] or not external_ai_enabled():
+        text = (EMERGENCY_NOTICE + "\n\n" if verdict["emergency"] else "") + (
+            REFUSAL if not verdict["allowed"] else
+            "Copiloto externo desativado (fail-closed LGPD): nenhum dado é enviado a Gemini/OpenRouter até o operador validar DPA/subprocessadores, transferência internacional e base legal e definir COPILOT_EXTERNAL_AI_ENABLED=true. Nenhuma chamada externa foi feita.")
+        async def refusal_gen():
+            yield f"data: {json.dumps({'delta': text})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+        return StreamingResponse(refusal_gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
     await db.copilot_messages.insert_one({
         "clinic_id": tenant_id(user),
         "session_id": payload.session_id, "user_id": user.user_id,
@@ -1634,7 +1629,7 @@ async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current
             if pat:
                 challenges = await db.voice_challenges.find(tenant_filter(user, {"patient_id": payload.patient_id})).to_list(3)
                 protocols = await db.protocols.find(tenant_filter(user, {"patient_id": payload.patient_id})).to_list(3)
-                contexto_paciente = f"\n\n--- DADOS DO PRONTUÁRIO SELECIONADO (anonimizado) ---\nPaciente: [PACIENTE] | Idade: {derived_age(pat) if derived_age(pat) is not None else 'N/A'}\n"
+                contexto_paciente = f"\n\n--- DADOS DO PRONTUÁRIO SELECIONADO (anonimizado) ---\nPaciente: [PACIENTE] | Faixa etária: {age_band(derived_age(pat))}\n"
                 if challenges:
                     contexto_paciente += "\nTESTES ACÚSTICOS RECENTES:\n"
                     for c in challenges:
@@ -1649,42 +1644,20 @@ async def copilot_chat(payload: CopilotRequest, user: User = Depends(get_current
         except Exception as e:
             print(f"⚠️ Aviso ao buscar dados do paciente: {e}")
 
-    prompt_final = contexto_paciente + (f"Histórico do Chat:\n{ctx}\n\n" if ctx else "") + f"Entrada do Fonoaudiólogo: {payload.message}"
+    _pname = (pat.get("name") if payload.patient_id and 'pat' in locals() and pat else "") or ""
+    prompt_final = anonymize_text(contexto_paciente + (f"Histórico do Chat:\n{ctx}\n\n" if ctx else "") + f"Entrada do Fonoaudiólogo: {payload.message}", _pname)
 
     async def event_gen():
-        full_report = ""
-        client_or = AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key=OPENROUTER_API_KEY) if OPENROUTER_API_KEY else None
-        try:
-            if not GEMINI_API_KEY:
-                raise ValueError("Chave do Gemini ausente")
-            client_gemini = AsyncOpenAI(api_key=GEMINI_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
-            response_gemini = await client_gemini.chat.completions.create(
-                model="gemini-2.0-flash",
-                messages=[{"role": "system", "content": COPILOT_SYSTEM}, {"role": "user", "content": prompt_final}],
-                stream=True
-            )
-            async for chunk in response_gemini:
-                text = chunk.choices[0].delta.content or ""
-                if text:
-                    full_report += text
-                    yield f"data: {json.dumps({'delta': text})}\n\n"
-        except Exception as e1:
-            try:
-                if not client_or:
-                    raise ValueError("Chave do OpenRouter ausente")
-                response_llama = await client_or.chat.completions.create(
-                    model="meta-llama/llama-3.2-3b-instruct",
-                    messages=[{"role": "system", "content": COPILOT_SYSTEM}, {"role": "user", "content": prompt_final}],
-                    stream=True
-                )
-                async for chunk in response_llama:
-                    text = chunk.choices[0].delta.content or ""
-                    if text:
-                        full_report += text
-                        yield f"data: {json.dumps({'delta': text})}\n\n"
-            except Exception as e2:
-                yield f"data: {json.dumps({'error': 'Servidores de IA ocupados no momento.'})}\n\n"
-                return
+        result = await ai_complete(COPILOT_SYSTEM, prompt_final)
+        if not result:
+            text = ("Nenhum provedor de IA aprovado disponível no momento (fail-closed): "
+                    "nada foi enviado a provedor não aprovado. Posso ajudar localmente a "
+                    "organizar registros e listar perguntas de verificação; tente novamente depois.")
+            yield f"data: {json.dumps({'delta': text})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+            return
+        full_report, _provider, _model = result
+        yield f"data: {json.dumps({'delta': full_report})}\n\n"
 
         try:
             await db.copilot_messages.insert_one({
@@ -1707,6 +1680,8 @@ async def copilot_history(session_id: str, user: User = Depends(get_current_user
 @api_router.post("/copilot/analytics")
 async def clinical_analytics(payload: AnalyticsRequest, user: User = Depends(get_current_user)):
     require_permission(user, "clinical")
+    if not external_ai_enabled():
+        return {"analytics": "Resumo por IA externa desativado (fail-closed LGPD) até validação de DPA/base legal pelo operador. Nenhum dado foi enviado externamente."}
     await verify_patient_ownership(payload.patient_id, user)
     records = await db.records.find(tenant_filter(user, {"patient_id": payload.patient_id})).sort("session_date", -1).to_list(15)
     if len(records) < 2:
@@ -1717,19 +1692,13 @@ async def clinical_analytics(payload: AnalyticsRequest, user: User = Depends(get
         for r in records
     ]))
     prompt = (
-        "Você é uma IA de Auditoria Clínica especializada em Fonoaudiologia.\n"
-        "Faça um 'Resumo Sistêmico do Paciente' avaliando o progresso, queixas que sumiram, engajamento e métricas que melhoraram em até 2 parágrafos.\n\n"
+        "Faça apenas um resumo documental descritivo do que o profissional já registrou (datas, presença e temas registrados), sem avaliar progresso, sem diagnóstico, sem prognóstico e sem conduta, em até 2 parágrafos.\n\n"
         f"HISTÓRICO:\n{hist_txt}"
     )
-    try:
-        client_gemini = AsyncOpenAI(api_key=GEMINI_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
-        response = await client_gemini.chat.completions.create(
-            model="gemini-2.0-flash",
-            messages=[{"role": "user", "content": prompt}]
-        )
-        return {"analytics": response.choices[0].message.content}
-    except Exception:
-        return {"analytics": "Servidores científicos ocupados no momento. Tente novamente em breve."}
+    result = await ai_complete(COPILOT_SYSTEM, prompt)
+    if result:
+        return {"analytics": result[0]}
+    return {"analytics": "Nenhum provedor de IA aprovado disponível (fail-closed); nenhum dado enviado a provedor não aprovado."}
 
 
 # ==========================================

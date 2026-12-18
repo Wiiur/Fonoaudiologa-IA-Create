@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "0.12.1-beta",
+  "version": "0.12.2-beta",
   "private": true,
   "dependencies": {
     "@hookform/resolvers": "5.0.1",

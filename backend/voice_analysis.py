@@ -498,49 +498,30 @@ def _full_acoustic(sound, quick: bool = False) -> Dict:
 
 
 def build_clinical_prompt(patient: Dict, metrics: Dict, notes: str = "") -> str:
-    """Build a rich Portuguese clinical prompt from metrics, focusing on Evidence-Based Diagnosis."""
+    """Prompt DESCRITIVO (LGPD/ANVISA): sem nome/queixa/notas, sem hipótese
+    diagnóstica, sem conduta. Só organizar medidas e explicar métricas em
+    geral. Diagnóstico/conduta são do profissional (CFFa/CFM)."""
     def fmt(v, unit=""):
         return f"{v}{unit}" if v is not None else "—"
-
     m = metrics
     lines = [
-        f"# CONTEXTO CLÍNICO DO PACIENTE",
-        f"- Paciente: {patient.get('name', '—')} ({patient.get('age', '—')} anos)",
-        f"- Sexo Biológico: {patient.get('biological_sex') or patient.get('gender') or '—'}",
-        f"- Diagnóstico Prévio/Queixa: {patient.get('chief_complaint', '—')}",
-        f"- Observações do Clínico: {notes or '—'}",
-        "",
-        "# MATEMÁTICA ACÚSTICA EXTRAÍDA (Motor Parselmouth)",
+        "# REGISTRO ACÚSTICO DESCRITIVO (paciente não identificado)",
         f"- Duração do sinal: {fmt(m.get('duration_sec'), ' s')}",
         f"- Tempo de fonação vozeada: {fmt(m.get('phonation_time_sec'), ' s')}",
-        f"- F0 médio: {fmt(m.get('f0_mean_hz'), ' Hz')} · Desvio (Pitch Sigma): {fmt(m.get('f0_std_hz'), ' Hz')}",
-        f"- Jitter (local): {fmt(m.get('jitter_local_pct'), ' %')} (Limiar normativo: < 1.04%)",
-        f"- Shimmer (local): {fmt(m.get('shimmer_local_pct'), ' %')} (Limiar normativo: < 3.81%)",
-        f"- HNR (Proporção Harmônico-Ruído): {fmt(m.get('hnr_db'), ' dB')} (Limiar normativo: > 20 dB)",
+        f"- F0 médio: {fmt(m.get('f0_mean_hz'), ' Hz')} · Desvio: {fmt(m.get('f0_std_hz'), ' Hz')}",
+        f"- Jitter (local): {fmt(m.get('jitter_local_pct'), ' %')}",
+        f"- Shimmer (local): {fmt(m.get('shimmer_local_pct'), ' %')}",
+        f"- HNR: {fmt(m.get('hnr_db'), ' dB')}",
         f"- Formantes: F1={fmt(m.get('f1_hz'), ' Hz')} · F2={fmt(m.get('f2_hz'), ' Hz')} · F3={fmt(m.get('f3_hz'), ' Hz')}",
         f"- Intensidade média: {fmt(m.get('intensity_db'), ' dB')}",
-        f"- CPP (Cepstral Peak Prominence): {fmt(m.get('cpp_db'), ' dB')}",
+        f"- CPP: {fmt(m.get('cpp_db'), ' dB')}",
         "",
-        "# SUA TAREFA: DIAGNÓSTICO FONOAUDIOLÓGICO BASEADO EM EVIDÊNCIAS",
-        "Atue como um Fonoaudiólogo Pesquisador e Clínico especialista em Voz. Você deve analisar as métricas acústicas "
-        "acima, cruzar com a queixa do paciente e gerar um Parecer Diagnóstico Fundamentado. *NÃO GERE UM LAUDO CORRIDO, MAS SIM UMA ANÁLISE.*",
-        "",
-        "ESTRUTURE SUA RESPOSTA EM MARKDOWN EXATAMENTE NESTES TÓPICOS:",
-        "### 1. Parecer Acústico",
-        "(Faça uma leitura analítica sobre como a F0 se relaciona com o sexo/idade do paciente e explique o impacto do Jitter e Shimmer encontrados na qualidade vocal. Diga explicitamente se o padrão é de normalidade ou qual o nível do desvio.)",
-        "",
-        "### 2. Hipótese Diagnóstica Fonoaudiológica",
-        "(Baseado nos dados, qual a provável condição clínica biomecânica ocorrendo nas pregas vocais? Ex: Tensão glótica, fenda, nódulo...)",
-        "",
-        "### 3. Evidências e Base Bibliográfica",
-        "(Crie este tópico listando referências científicas da fonoaudiologia que fundamentem por que você chegou à conclusão acima. Exemplo obrigatório de referência cruzada: 'Segundo Behlau (2001) em *Voz: O Livro do Especialista*, o aumento conjugado de Shimmer e a redução do HNR para [Valor] indicam presença de ruído glótico...' ou cite Teixeira (2013) sobre os limiares MDVP.)",
-        "",
-        "### 4. Direcionamento Terapêutico",
-        "(Recomende técnicas vocais específicas e cientificamente validadas para este quadro, como ETVSO, sobrearticulação, etc.)",
-        "",
-        "REGRAS ESTRITAS DE CONDUTA:",
-        "- Mantenha a formalidade científica em 100% do texto.",
-        "- Se algum valor estiver faltando ('—'), justifique que a extração foi limitada pela qualidade do sinal.",
-        "- NUNCA feche diagnóstico médico definitivo (deixe claro que imagens laríngeas são necessárias)."
+        "# TAREFA (documental/educacional)",
+        "1. Reproduza as medidas em tabela, sem classificar normalidade/desvio.",
+        "2. Explique em termos gerais o que cada métrica mede (sem interpretar este caso).",
+        "3. Liste lacunas de qualidade do sinal/registro para o profissional verificar.",
+        "PROIBIDO: hipótese diagnóstica, condição provável, CID/CIF, prognóstico,",
+        "técnica/exercício/conduta recomendada, referências inventadas.",
+        "Encerre: avaliação, diagnóstico e conduta são do profissional responsável.",
     ]
     return "\n".join(lines)

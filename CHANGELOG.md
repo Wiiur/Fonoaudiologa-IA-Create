@@ -4,6 +4,18 @@ Todas as mudanças relevantes do VoxIntelligence. A versão atual vive no
 arquivo `VERSION` (fonte única; sincronia verificada por
 `scripts/check_version_sync.py`).
 
+## 0.12.2-beta — Copiloto conforme + cadeia de IAs gratuitas blindada (2026-12-18)
+
+- Copiloto/Voice Lab/analytics: escopo documental/educacional, recusa
+  determinística de diagnóstico/CID/conduta/plano/alta, prompt sem
+  identificadores, faixa etária, anonimização.
+- Cadeia de fallback gratuita Gemini -> OpenRouter (:free) -> Groq ->
+  Cerebras (`backend/ai_providers.py`), fail-closed: só chama provedor
+  com opt-in COPILOT_EXTERNAL_AI_ENABLED + aprovação por provedor em
+  COPILOT_APPROVED_PROVIDERS + chave; saída conferida antes de exibir;
+  sem provedor aprovado, fallback local honesto. Relatórios (llm_provider)
+  sob a mesma trava.
+
 ## 0.12.1-beta — Isolamento entre clínicas + backup 2x/dia + Voice Lab Praat (2026-12-18)
 
 ### Corrigido

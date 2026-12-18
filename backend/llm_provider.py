@@ -33,19 +33,27 @@ _CATEGORIES = {"espacamento", "pontuacao", "capitalizacao", "ortografia",
 
 
 def llm_config() -> Optional[dict]:
-    """Config efetiva do LLM ou None se não há chave configurada."""
+    """Config efetiva do LLM ou None. Fail-closed LGPD: sem
+    COPILOT_EXTERNAL_AI_ENABLED=true + provedor aprovado em
+    COPILOT_APPROVED_PROVIDERS, nenhum texto sai (fallback local)."""
+    from copilot_guardrails import external_ai_enabled
+    if not external_ai_enabled():
+        return None
+    approved = {x.strip().lower() for x in os.getenv("COPILOT_APPROVED_PROVIDERS","").split(",") if x.strip()}
     key = os.getenv("LLM_API_KEY") or os.getenv("OPENROUTER_API_KEY")
     source = "openrouter" if key else None
     if not key:
         key = os.getenv("GEMINI_API_KEY")
         source = "gemini" if key else None
-    if not key:
+    if not key or source not in approved:
         return None
     base_url = (os.getenv("LLM_BASE_URL") or "").rstrip("/")
     if not base_url:
         base_url = _GEMINI_BASE if source == "gemini" else _OPENROUTER_BASE
     model = os.getenv("LLM_MODEL") or (
-        "gemini-2.0-flash" if source == "gemini" else "openai/gpt-4o-mini")
+        "gemini-2.0-flash" if source == "gemini" else "meta-llama/llama-3.3-70b-instruct:free")
+    if source == "openrouter" and not model.endswith(":free"):
+        return None
     return {"api_key": key, "base_url": base_url, "model": model,
             "source": source}
 

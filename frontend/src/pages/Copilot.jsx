@@ -70,7 +70,7 @@ export default function Copilot() {
     e.stopPropagation();
     setSessionsList((prev) => prev.filter((s) => s.id !== sessionId));
     if (sid === sessionId) startNewSession();
-    toast.success("Conversa removida do histórico local.");
+    toast.success("Removida só deste navegador. O histórico no servidor não foi apagado.");
   };
 
   const send = async () => {
@@ -83,13 +83,12 @@ export default function Copilot() {
     setSessionsList((prev) => {
       const exists = prev.find((s) => s.id === sid);
       if (!exists) {
-        const patientName = patients?.find((p) => p.patient_id === selectedPatientId)?.name || "Paciente Não Informado";
         return [
           {
             id: sid,
-            title: msg.substring(0, 40) + (msg.length > 40 ? "..." : ""),
+            title: "Conversa do Copiloto",
             patientId: selectedPatientId,
-            patientName,
+            patientName: "Paciente Não Informado",
             date: new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
           },
           ...prev,
@@ -130,7 +129,7 @@ export default function Copilot() {
         <div className="p-5 border-b border-line">
           <h1 className="font-heading text-xl font-bold text-ink">Copiloto</h1>
           <p className="text-xs text-ink-soft mt-1 leading-relaxed">
-            Apoio à decisão clínica com base em evidências. A conduta é sempre sua.
+            Apoio documental/educacional. Não diagnostica nem define conduta.
           </p>
           <Button
             onClick={startNewSession}
@@ -213,8 +212,8 @@ export default function Copilot() {
           <div className="max-w-3xl mx-auto bg-[#FBF3E2] border border-ochre/50 text-ink text-sm px-4 py-3 rounded-xl flex items-start gap-3 mb-8">
             <Info size={18} className="mt-0.5 text-[#8A5A12] shrink-0" aria-hidden="true" />
             <p className="leading-relaxed">
-              O Copiloto sugere hipóteses a partir de evidências; <strong>não diagnostica</strong>.
-              A conduta e o laudo final são responsabilidade do fonoaudiólogo (CFFa).
+              O Copiloto só organiza/resume registros e explica conceitos em geral; <strong>não diagnostica, não sugere hipótese nem conduta</strong>.
+              Avaliação, diagnóstico, conduta e laudo são do profissional responsável (CFFa; médico, quando envolvido, CFM). Não digite nome, CPF, telefone ou e-mail do paciente.
             </p>
           </div>
 
@@ -222,28 +221,27 @@ export default function Copilot() {
             <div className="max-w-2xl mx-auto mt-12 text-center">
               <h2 className="text-2xl font-heading font-bold text-ink mb-3">O que você quer discutir?</h2>
               <p className="text-ink-soft mb-8 text-sm">
-                Pergunte sobre métricas acústicas e protocolos, ou vincule um paciente abaixo
-                para cruzar a conversa com o prontuário dele.
+                Peça organização de registros ou explicação geral de métricas/protocolos. Pedidos de diagnóstico/conduta serão recusados.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
                 <button
                   type="button"
                   className="bg-white p-5 rounded-2xl border border-line text-left hover:border-pine transition-colors"
-                  onClick={() => setInput("Quais as diferenças acústicas esperadas no Praat entre uma fenda em ampulheta e uma fenda triangular médio-posterior em mulheres adultas?")}
+                  onClick={() => setInput("Explique em termos gerais o que jitter, shimmer e HNR medem no Praat, sem interpretar um paciente específico.")}
                 >
                   <Activity size={22} className="text-pine mb-3" aria-hidden="true" />
                   <span className="block text-sm text-ink font-semibold mb-1">Padrões acústicos</span>
-                  <span className="block text-sm text-ink-soft leading-relaxed">Comparar correlações acústicas de fendas glóticas e ruído harmônico.</span>
+                  <span className="block text-sm text-ink-soft leading-relaxed">Entender o significado geral das métricas acústicas.</span>
                 </button>
                 <button
                   type="button"
                   className="bg-white p-5 rounded-2xl border border-line text-left hover:border-pine transition-colors"
-                  onClick={() => setInput("Considerando os dados acústicos e protocolos do paciente selecionado, sugira um plano terapêutico de 4 semanas com referências bibliográficas.")}
+                  onClick={() => setInput("Organize em tópicos os registros já lançados do paciente selecionado, sem diagnóstico nem conduta, e liste lacunas de registro.")}
                 >
                   <Stethoscope size={22} className="text-pine mb-3" aria-hidden="true" />
-                  <span className="block text-sm text-ink font-semibold mb-1">Plano terapêutico</span>
-                  <span className="block text-sm text-ink-soft leading-relaxed">Cruzar prontuário, análises vocais e protocolos do paciente vinculado abaixo.</span>
+                  <span className="block text-sm text-ink font-semibold mb-1">Organizar registros</span>
+                  <span className="block text-sm text-ink-soft leading-relaxed">Resumo documental do que já foi registrado, para sua revisão.</span>
                 </button>
               </div>
             </div>
@@ -312,7 +310,7 @@ export default function Copilot() {
                 }
               }}
               aria-label="Mensagem para o Copiloto"
-              placeholder="Descreva o quadro clínico, peça exercícios ou discuta métricas acústicas…"
+              placeholder="Peça organização de registros ou explicação geral — sem identificadores do paciente…"
               className="border-0 focus-visible:ring-0 resize-none flex-1 text-sm bg-transparent shadow-none py-3 min-h-[44px] max-h-[120px]"
             />
             <Button
